@@ -6,19 +6,102 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		CB3C09C6306D1D9E00CC80F7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */; };
+		CB3C09C8306D1D9E00CC80F7 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */; };
+		CB3C09D9306D1D9F00CC80F7 /* HabitWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CB3C09E1306D1E3D00CC80F7 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */; };
+		CB3C09E5306D1F6B00CC80F7 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */; };
+		CB6DA6F6306D35A3004D4CF2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Theme.swift */; };
+		CB6DA6F7306D35A3004D4CF2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Theme.swift */; };
+		CB9C5CFF306E386C003083AB /* CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* CompanionEngine.swift */; };
+		CB9C5D00306E386C003083AB /* CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* CompanionEngine.swift */; };
+		CB9C5D02306E3885003083AB /* CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* CompanionView.swift */; };
+		CB9C5D03306E3885003083AB /* CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* CompanionView.swift */; };
+		CB9C5D0D306E41F4003083AB /* CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */; };
+		CB9C5D0E306E41F4003083AB /* CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CB3C09D7306D1D9F00CC80F7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CBF234DB306D14E800B2D881 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CB3C09C2306D1D9E00CC80F7;
+			remoteInfo = HabitWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CB3C09DE306D1D9F00CC80F7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolder = PlugIns;
+			files = (
+				CB3C09D9306D1D9F00CC80F7 /* HabitWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HabitWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		CB3C09DF306D1DB100CC80F7 /* HabitWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HabitWidgetExtension.entitlements; sourceTree = "<group>"; };
+		CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedModelContainer.swift; sourceTree = "<group>"; };
+		CB6DA6F5306D35A3004D4CF2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		CB9C5CFE306E386C003083AB /* CompanionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionEngine.swift; sourceTree = "<group>"; };
+		CB9C5D01306E387F003083AB /* CompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionView.swift; sourceTree = "<group>"; };
+		CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionColorScheme.swift; sourceTree = "<group>"; };
 		CBF234E3306D14E800B2D881 /* HabitTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HabitTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		CB3C09DA306D1D9F00CC80F7 /* Exceptions for "HabitWidget" folder in "HabitWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CB3C09C2306D1D9E00CC80F7 /* HabitWidgetExtension */;
+		};
+		CB3C09E3306D1F5B00CC80F7 /* Exceptions for "HabitTracker" folder in "HabitWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Habit.swift,
+				HabitLog.swift,
+			);
+			target = CB3C09C2306D1D9E00CC80F7 /* HabitWidgetExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		CB3C09C9306D1D9E00CC80F7 /* HabitWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CB3C09DA306D1D9F00CC80F7 /* Exceptions for "HabitWidget" folder in "HabitWidgetExtension" target */,
+			);
+			path = HabitWidget;
+			sourceTree = "<group>";
+		};
 		CBF234E5306D14E800B2D881 /* HabitTracker */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CB3C09E3306D1F5B00CC80F7 /* Exceptions for "HabitTracker" folder in "HabitWidgetExtension" target */,
+			);
 			path = HabitTracker;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CB3C09C0306D1D9E00CC80F7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				CB3C09C8306D1D9E00CC80F7 /* SwiftUI.framework in Frameworks */,
+				CB3C09C6306D1D9E00CC80F7 /* WidgetKit.framework in Frameworks */,
+			);
+		};
 		CBF234E0306D14E800B2D881 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -27,10 +110,27 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		CB3C09C4306D1D9E00CC80F7 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */,
+				CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		CBF234DA306D14E800B2D881 = {
 			isa = PBXGroup;
 			children = (
+				CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */,
+				CB9C5D01306E387F003083AB /* CompanionView.swift */,
+				CB9C5CFE306E386C003083AB /* CompanionEngine.swift */,
+				CB6DA6F5306D35A3004D4CF2 /* Theme.swift */,
+				CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */,
+				CB3C09DF306D1DB100CC80F7 /* HabitWidgetExtension.entitlements */,
 				CBF234E5306D14E800B2D881 /* HabitTracker */,
+				CB3C09C9306D1D9E00CC80F7 /* HabitWidget */,
+				CB3C09C4306D1D9E00CC80F7 /* Frameworks */,
 				CBF234E4306D14E800B2D881 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -39,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				CBF234E3306D14E800B2D881 /* HabitTracker.app */,
+				CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -46,6 +147,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CB3C09C2306D1D9E00CC80F7 /* HabitWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CB3C09DB306D1D9F00CC80F7 /* Build configuration list for PBXNativeTarget "HabitWidgetExtension" */;
+			buildPhases = (
+				CB3C09BF306D1D9E00CC80F7 /* Sources */,
+				CB3C09C0306D1D9E00CC80F7 /* Frameworks */,
+				CB3C09C1306D1D9E00CC80F7 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				CB3C09C9306D1D9E00CC80F7 /* HabitWidget */,
+			);
+			name = HabitWidgetExtension;
+			productName = HabitWidgetExtension;
+			productReference = CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		CBF234E2306D14E800B2D881 /* HabitTracker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CBF234F0306D14E800B2D881 /* Build configuration list for PBXNativeTarget "HabitTracker" */;
@@ -53,8 +172,12 @@
 				CBF234DF306D14E800B2D881 /* Sources */,
 				CBF234E0306D14E800B2D881 /* Frameworks */,
 				CBF234E1306D14E800B2D881 /* Resources */,
+				CB3C09DE306D1D9F00CC80F7 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
+			);
+			dependencies = (
+				CB3C09D8306D1D9F00CC80F7 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CBF234E5306D14E800B2D881 /* HabitTracker */,
@@ -74,6 +197,9 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					CB3C09C2306D1D9E00CC80F7 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 					CBF234E2306D14E800B2D881 = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -94,11 +220,17 @@
 			projectRoot = "";
 			targets = (
 				CBF234E2306D14E800B2D881 /* HabitTracker */,
+				CB3C09C2306D1D9E00CC80F7 /* HabitWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CB3C09C1306D1D9E00CC80F7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 		CBF234E1306D14E800B2D881 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
@@ -107,14 +239,106 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CB3C09BF306D1D9E00CC80F7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+				CB9C5CFF306E386C003083AB /* CompanionEngine.swift in Sources */,
+				CB6DA6F7306D35A3004D4CF2 /* Theme.swift in Sources */,
+				CB9C5D0E306E41F4003083AB /* CompanionColorScheme.swift in Sources */,
+				CB9C5D02306E3885003083AB /* CompanionView.swift in Sources */,
+				CB3C09E5306D1F6B00CC80F7 /* SharedModelContainer.swift in Sources */,
+			);
+		};
 		CBF234DF306D14E800B2D881 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				CB6DA6F6306D35A3004D4CF2 /* Theme.swift in Sources */,
+				CB9C5D00306E386C003083AB /* CompanionEngine.swift in Sources */,
+				CB9C5D03306E3885003083AB /* CompanionView.swift in Sources */,
+				CB9C5D0D306E41F4003083AB /* CompanionColorScheme.swift in Sources */,
+				CB3C09E1306D1E3D00CC80F7 /* SharedModelContainer.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		CB3C09D8306D1D9F00CC80F7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CB3C09C2306D1D9E00CC80F7 /* HabitWidgetExtension */;
+			targetProxy = CB3C09D7306D1D9F00CC80F7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		CB3C09DC306D1D9F00CC80F7 /* Debug configuration for PBXNativeTarget "HabitWidgetExtension" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = HabitWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9Q435KTGGJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HabitWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker.HabitWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CB3C09DD306D1D9F00CC80F7 /* Release configuration for PBXNativeTarget "HabitWidgetExtension" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = HabitWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9Q435KTGGJ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HabitWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker.HabitWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		CBF234EE306D14E800B2D881 /* Debug configuration for PBXProject "HabitTracker" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -236,6 +460,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HabitTracker/HabitTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9Q435KTGGJ;
@@ -254,10 +479,10 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -271,7 +496,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 27.0;
+				XROS_DEPLOYMENT_TARGET = 2.6;
 			};
 			name = Debug;
 		};
@@ -280,6 +505,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HabitTracker/HabitTracker.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9Q435KTGGJ;
@@ -298,10 +524,10 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.6;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -315,13 +541,21 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 27.0;
+				XROS_DEPLOYMENT_TARGET = 2.6;
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CB3C09DB306D1D9F00CC80F7 /* Build configuration list for PBXNativeTarget "HabitWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CB3C09DC306D1D9F00CC80F7 /* Debug configuration for PBXNativeTarget "HabitWidgetExtension" */,
+				CB3C09DD306D1D9F00CC80F7 /* Release configuration for PBXNativeTarget "HabitWidgetExtension" */,
+			);
+			defaultConfigurationName = Release;
+		};
 		CBF234DE306D14E800B2D881 /* Build configuration list for PBXProject "HabitTracker" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

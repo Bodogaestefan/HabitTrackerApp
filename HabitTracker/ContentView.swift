@@ -1,82 +1,78 @@
-//
-//  ContentView.swift
-//  HabitTracker
-//
-//  Created by Bodogae George Stefan on 30/09/2026.
-//
-
 import SwiftUI
 import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Query(sort: \Habit.createdAt) private var habits: [Habit]
+    @AppStorage("companionSpecies", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var speciesRaw: String = CompanionSpecies.cat.rawValue
+    @State private var showingCompanionSettings = false
+    @AppStorage("companionName", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var companionName: String = ""
+    @AppStorage("companionColorScheme", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var colorSchemeRaw: String = CompanionColorScheme.classic.rawValue
+
+    private var colorScheme: CompanionColorScheme { CompanionColorScheme(rawValue: colorSchemeRaw) ?? .classic }
+    private var species: CompanionSpecies { CompanionSpecies(rawValue: speciesRaw) ?? .cat }
+    private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
+    @State private var showingAddHabit = false
 
     var body: some View {
-        NavigationViewWrapper {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+            NavigationStack {
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ZStack {
+                            MoodSceneView(mood: mood)
+                                .frame(height: 160)
+                            CompanionView(species: species, mood: mood, name: companionName, colorScheme: colorScheme)
+                        }
+                        .padding(.vertical, 8)
+                        .onTapGesture { showingCompanionSettings = true }
+
+                        ForEach(habits) { habit in
+                            NavigationLink(value: habit) {
+                                HabitRow(habit: habit)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(16)
+                }
+                .background(Theme.backgroundGradient)
+                .scrollContentBackground(.hidden)
+                .navigationTitle("Habits")
+                .navigationDestination(for: Habit.self) { habit in
+                    HabitDetailView(habit: habit)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: { showingAddHabit = true }) {
+                            Label("Add Habit", systemImage: "plus")
+                        }
                     }
                 }
-                .onDelete(perform: deleteItems)
-            }
-#if os(macOS)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-#endif
-            .toolbar {
-#if os(iOS)
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
+                .sheet(isPresented: $showingAddHabit) {
+                    AddHabitView()
                 }
-#endif
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+                .sheet(isPresented: $showingCompanionSettings) {
+                    CompanionSettingsView()
+                }
+                .overlay {
+                    if habits.isEmpty {
+                        ContentUnavailableView(
+                            "No Habits Yet",
+                            systemImage: "checkmark.circle",
+                            description: Text("Tap + to add your first habit")
+                        )
                     }
                 }
             }
         }
-    }
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
+
+    private func deleteHabits(offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(habits[index])
         }
     }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
-    }
-}
-
-fileprivate struct NavigationViewWrapper<Content: View>: View {
-    let content: () -> Content
-
-    var body: some View {
-#if os(macOS)
-        NavigationSplitView {
-            content()
-        } detail: {
-            Text("Select an item")
-        }
-#else
-        NavigationStack {
-            content()
-        }
-#endif
-    }
-}
-
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
