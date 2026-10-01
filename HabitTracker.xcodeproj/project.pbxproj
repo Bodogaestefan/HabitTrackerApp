@@ -49,11 +49,11 @@
 		CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		CB3C09DF306D1DB100CC80F7 /* HabitWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HabitWidgetExtension.entitlements; sourceTree = "<group>"; };
-		CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedModelContainer.swift; sourceTree = "<group>"; };
-		CB6DA6F5306D35A3004D4CF2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		CB9C5CFE306E386C003083AB /* CompanionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionEngine.swift; sourceTree = "<group>"; };
-		CB9C5D01306E387F003083AB /* CompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionView.swift; sourceTree = "<group>"; };
-		CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionColorScheme.swift; sourceTree = "<group>"; };
+		CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SharedModelContainer.swift; sourceTree = "<group>"; };
+		CB6DA6F5306D35A3004D4CF2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Theme.swift; sourceTree = "<group>"; };
+		CB9C5CFE306E386C003083AB /* CompanionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionEngine.swift; sourceTree = "<group>"; };
+		CB9C5D01306E387F003083AB /* CompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionView.swift; sourceTree = "<group>"; };
+		CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionColorScheme.swift; sourceTree = "<group>"; };
 		CBF234E3306D14E800B2D881 /* HabitTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HabitTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
