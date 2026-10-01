@@ -9,11 +9,13 @@ struct HabitEntry: TimelineEntry {
     let isLoggedToday: Bool
     let currentStreak: Int
     let isScheduledToday: Bool
+    let currentCount: Int
+    let targetCount: Int
 }
 
 struct HabitProvider: TimelineProvider {
     func placeholder(in context: Context) -> HabitEntry {
-        HabitEntry(date: Date(), habitName: "Drink water", habitDescription: nil, isLoggedToday: true, currentStreak: 4, isScheduledToday: true)
+        HabitEntry(date: Date(), habitName: "Drink water", habitDescription: nil, isLoggedToday: true, currentStreak: 4, isScheduledToday: true, currentCount: 1, targetCount: 1)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (HabitEntry) -> Void) {
@@ -26,7 +28,7 @@ struct HabitProvider: TimelineProvider {
         let habits = (try? modelContext.fetch(descriptor)) ?? []
 
         guard !habits.isEmpty else {
-            let entry = HabitEntry(date: Date(), habitName: "No habits yet", habitDescription: nil, isLoggedToday: false, currentStreak: 0, isScheduledToday: true)
+            let entry = HabitEntry(date: Date(), habitName: "No habits yet", habitDescription: nil, isLoggedToday: false, currentStreak: 0, isScheduledToday: true, currentCount: 0, targetCount: 1)
             completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(3600))))
             return
         }
@@ -38,7 +40,7 @@ struct HabitProvider: TimelineProvider {
         var entries: [HabitEntry] = []
         for (index, habit) in habits.enumerated() {
             let entryDate = calendar.date(byAdding: .minute, value: index * minutesPerHabit, to: Date())!
-            let isLogged = habit.logs.contains { calendar.isDate($0.completedOn, inSameDayAs: today) }
+            let isLogged = habit.isCompleted(on: today)
             let isScheduledToday = habit.isScheduled(on: today)
 
             entries.append(HabitEntry(
@@ -47,7 +49,9 @@ struct HabitProvider: TimelineProvider {
                 habitDescription: habit.habitDescription,
                 isLoggedToday: isLogged,
                 currentStreak: habit.currentStreak,
-                isScheduledToday: isScheduledToday
+                isScheduledToday: isScheduledToday,
+                currentCount: habit.logsCount(on: today),
+                targetCount: habit.targetCount
             ))
         }
 
@@ -78,7 +82,7 @@ struct HabitWidgetView: View {
                 .font(.headline)
                 .lineLimit(2)
 
-            Text(entry.isLoggedToday ? "Done today" : "Not logged yet")
+            Text(entry.targetCount > 1 ? "\(entry.currentCount)/\(entry.targetCount)" : (entry.isLoggedToday ? "Done today" : "Not logged yet"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

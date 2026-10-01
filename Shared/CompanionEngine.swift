@@ -28,9 +28,7 @@ enum CompanionMood {
         let dueToday = habits.filter { $0.isScheduled(on: today) }
         guard !dueToday.isEmpty else { return .content }
 
-        let loggedCount = dueToday.filter { habit in
-            habit.logs.contains { calendar.isDate($0.completedOn, inSameDayAs: today) }
-        }.count
+        let loggedCount = dueToday.filter { $0.isCompleted(on: today) }.count
         let rate = Double(loggedCount) / Double(dueToday.count)
 
         if rate >= 0.8 { return .energetic }

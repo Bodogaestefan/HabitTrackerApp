@@ -10,16 +10,18 @@
 		CB3C09C6306D1D9E00CC80F7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */; };
 		CB3C09C8306D1D9E00CC80F7 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */; };
 		CB3C09D9306D1D9F00CC80F7 /* HabitWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		CB3C09E1306D1E3D00CC80F7 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */; };
-		CB3C09E5306D1F6B00CC80F7 /* SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */; };
-		CB6DA6F6306D35A3004D4CF2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Theme.swift */; };
-		CB6DA6F7306D35A3004D4CF2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Theme.swift */; };
-		CB9C5CFF306E386C003083AB /* CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* CompanionEngine.swift */; };
-		CB9C5D00306E386C003083AB /* CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* CompanionEngine.swift */; };
-		CB9C5D02306E3885003083AB /* CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* CompanionView.swift */; };
-		CB9C5D03306E3885003083AB /* CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* CompanionView.swift */; };
-		CB9C5D0D306E41F4003083AB /* CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */; };
-		CB9C5D0E306E41F4003083AB /* CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */; };
+		CB3C09E1306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift */; };
+		CB3C09E5306D1F6B00CC80F7 /* Shared/SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift */; };
+		CB697AC6306EC837001F1897 /* CompanionProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB697AC5306EC837001F1897 /* CompanionProgress.swift */; };
+		CB697AC7306EC837001F1897 /* CompanionProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB697AC5306EC837001F1897 /* CompanionProgress.swift */; };
+		CB6DA6F6306D35A3004D4CF2 /* Shared/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */; };
+		CB6DA6F7306D35A3004D4CF2 /* Shared/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */; };
+		CB9C5CFF306E386C003083AB /* Shared/CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */; };
+		CB9C5D00306E386C003083AB /* Shared/CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */; };
+		CB9C5D02306E3885003083AB /* Shared/CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */; };
+		CB9C5D03306E3885003083AB /* Shared/CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */; };
+		CB9C5D0D306E41F4003083AB /* Shared/CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* Shared/CompanionColorScheme.swift */; };
+		CB9C5D0E306E41F4003083AB /* Shared/CompanionColorScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D0C306E41F1003083AB /* Shared/CompanionColorScheme.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,11 +51,12 @@
 		CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		CB3C09DF306D1DB100CC80F7 /* HabitWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HabitWidgetExtension.entitlements; sourceTree = "<group>"; };
-		CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SharedModelContainer.swift; sourceTree = "<group>"; };
-		CB6DA6F5306D35A3004D4CF2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Theme.swift; sourceTree = "<group>"; };
-		CB9C5CFE306E386C003083AB /* CompanionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionEngine.swift; sourceTree = "<group>"; };
-		CB9C5D01306E387F003083AB /* CompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionView.swift; sourceTree = "<group>"; };
-		CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionColorScheme.swift; sourceTree = "<group>"; };
+		CB3C09E0306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SharedModelContainer.swift; sourceTree = "<group>"; };
+		CB697AC5306EC837001F1897 /* CompanionProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionProgress.swift; sourceTree = "<group>"; };
+		CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Theme.swift; sourceTree = "<group>"; };
+		CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionEngine.swift; sourceTree = "<group>"; };
+		CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionView.swift; sourceTree = "<group>"; };
+		CB9C5D0C306E41F1003083AB /* Shared/CompanionColorScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/CompanionColorScheme.swift; sourceTree = "<group>"; };
 		CBF234E3306D14E800B2D881 /* HabitTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HabitTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -122,11 +125,12 @@
 		CBF234DA306D14E800B2D881 = {
 			isa = PBXGroup;
 			children = (
-				CB9C5D0C306E41F1003083AB /* CompanionColorScheme.swift */,
-				CB9C5D01306E387F003083AB /* CompanionView.swift */,
-				CB9C5CFE306E386C003083AB /* CompanionEngine.swift */,
-				CB6DA6F5306D35A3004D4CF2 /* Theme.swift */,
-				CB3C09E0306D1E3D00CC80F7 /* SharedModelContainer.swift */,
+				CB697AC5306EC837001F1897 /* CompanionProgress.swift */,
+				CB9C5D0C306E41F1003083AB /* Shared/CompanionColorScheme.swift */,
+				CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */,
+				CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */,
+				CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */,
+				CB3C09E0306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift */,
 				CB3C09DF306D1DB100CC80F7 /* HabitWidgetExtension.entitlements */,
 				CBF234E5306D14E800B2D881 /* HabitTracker */,
 				CB3C09C9306D1D9E00CC80F7 /* HabitWidget */,
@@ -242,21 +246,23 @@
 		CB3C09BF306D1D9E00CC80F7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
-				CB9C5CFF306E386C003083AB /* CompanionEngine.swift in Sources */,
-				CB6DA6F7306D35A3004D4CF2 /* Theme.swift in Sources */,
-				CB9C5D0E306E41F4003083AB /* CompanionColorScheme.swift in Sources */,
-				CB9C5D02306E3885003083AB /* CompanionView.swift in Sources */,
-				CB3C09E5306D1F6B00CC80F7 /* SharedModelContainer.swift in Sources */,
+				CB9C5CFF306E386C003083AB /* Shared/CompanionEngine.swift in Sources */,
+				CB6DA6F7306D35A3004D4CF2 /* Shared/Theme.swift in Sources */,
+				CB9C5D0E306E41F4003083AB /* Shared/CompanionColorScheme.swift in Sources */,
+				CB9C5D02306E3885003083AB /* Shared/CompanionView.swift in Sources */,
+				CB697AC7306EC837001F1897 /* CompanionProgress.swift in Sources */,
+				CB3C09E5306D1F6B00CC80F7 /* Shared/SharedModelContainer.swift in Sources */,
 			);
 		};
 		CBF234DF306D14E800B2D881 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
-				CB6DA6F6306D35A3004D4CF2 /* Theme.swift in Sources */,
-				CB9C5D00306E386C003083AB /* CompanionEngine.swift in Sources */,
-				CB9C5D03306E3885003083AB /* CompanionView.swift in Sources */,
-				CB9C5D0D306E41F4003083AB /* CompanionColorScheme.swift in Sources */,
-				CB3C09E1306D1E3D00CC80F7 /* SharedModelContainer.swift in Sources */,
+				CB6DA6F6306D35A3004D4CF2 /* Shared/Theme.swift in Sources */,
+				CB9C5D00306E386C003083AB /* Shared/CompanionEngine.swift in Sources */,
+				CB9C5D03306E3885003083AB /* Shared/CompanionView.swift in Sources */,
+				CB9C5D0D306E41F4003083AB /* Shared/CompanionColorScheme.swift in Sources */,
+				CB697AC6306EC837001F1897 /* CompanionProgress.swift in Sources */,
+				CB3C09E1306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */

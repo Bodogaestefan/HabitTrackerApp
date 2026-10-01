@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import WidgetKit
 
 struct HabitRow: View {
     @Environment(\.modelContext) private var modelContext
@@ -9,8 +8,11 @@ struct HabitRow: View {
     @State private var justLogged = false
 
     private var isLoggedToday: Bool {
-        let today = Calendar.current.startOfDay(for: Date())
-        return habit.logs.contains { Calendar.current.isDate($0.completedOn, inSameDayAs: today) }
+        habit.isCompleted(on: Calendar.current.startOfDay(for: Date()))
+    }
+
+    private var isScheduledToday: Bool {
+        habit.isScheduled(on: Calendar.current.startOfDay(for: Date()))
     }
 
     var body: some View {
@@ -40,29 +42,31 @@ struct HabitRow: View {
 
             Spacer()
 
-            Button(action: logToday) {
-                Image(systemName: isScheduledToday ? (isLoggedToday ? "checkmark.circle.fill" : "circle") : "moon.zzz.fill")
-                    .font(.title)
-                    .foregroundStyle(isScheduledToday ? (isLoggedToday ? Theme.mint : .gray.opacity(0.3)) : .gray.opacity(0.25))
+            if habit.habitType == .binary {
+                Button(action: logToday) {
+                    Image(systemName: isScheduledToday ? (isLoggedToday ? "checkmark.circle.fill" : "circle") : "moon.zzz.fill")
+                        .font(.title)
+                        .foregroundStyle(isScheduledToday ? (isLoggedToday ? Theme.mint : .gray.opacity(0.3)) : .gray.opacity(0.25))
+                        .scaleEffect(justLogged ? 1.25 : 1.0)
+                }
+                .buttonStyle(.plain)
+                .disabled(!isScheduledToday)
+                .sensoryFeedback(.success, trigger: isLoggedToday)
+            } else {
+                CounterControl(habit: habit)
             }
-            .buttonStyle(.plain)
-            .disabled(!isScheduledToday)
-            .sensoryFeedback(.success, trigger: isLoggedToday)
         }
         .padding(14)
         .cardStyle()
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: habit.currentStreak)
     }
-    private var isScheduledToday: Bool {
-        habit.isScheduled(on: Calendar.current.startOfDay(for: Date()))
-    }
+
     private func logToday() {
-        guard !isLoggedToday else { return }
+        guard isScheduledToday, !isLoggedToday else { return }
         let today = Calendar.current.startOfDay(for: Date())
         let log = HabitLog(completedOn: today)
         log.habit = habit
         modelContext.insert(log)
-        WidgetRefresher.reloadAll()
 
         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
             justLogged = true
@@ -70,5 +74,6 @@ struct HabitRow: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             withAnimation { justLogged = false }
         }
+        WidgetRefresher.reloadAll()
     }
 }

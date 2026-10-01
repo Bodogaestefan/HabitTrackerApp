@@ -1,7 +1,10 @@
 import SwiftUI
+import _SwiftData_SwiftUI
 
 struct CompanionSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Query
+    private var habits: [Habit]
     @AppStorage("companionSpecies", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
     private var speciesRaw: String = CompanionSpecies.cat.rawValue
     @AppStorage("companionName", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
@@ -40,23 +43,53 @@ struct CompanionSettingsView: View {
                     }
                 }
 
-                Section("Color scheme") {
+                Section("Progress") {
+                    let total = CompanionProgress.totalCompletions(across: habits)
+                    let tier = CompanionProgress.highestUnlockedTier()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Level \(tier) — \(CompanionColorScheme.allCases.first { $0.tier == tier }?.displayName ?? "Classic")")
+                            .font(.headline)
+                        if let progress = CompanionProgress.progressToNextTier(totalCompletions: total), let next = progress.nextSkin {
+                            ProgressView(value: Double(progress.current), total: Double(progress.needed))
+                                .tint(Theme.mint)
+                            Text("\(progress.current)/\(progress.needed) to unlock \(next.displayName)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Max level reached!")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Skins") {
                     LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(CompanionColorScheme.allCases) { scheme in
+                        ForEach(CompanionColorScheme.allCases.sorted(by: { $0.tier < $1.tier })) { scheme in
+                            let unlocked = scheme.tier <= CompanionProgress.highestUnlockedTier()
                             Button {
+                                guard unlocked else { return }
                                 colorSchemeRaw = scheme.rawValue
                                 WidgetRefresher.reloadAll()
                             } label: {
                                 VStack(spacing: 6) {
-                                    Circle()
-                                        .fill(scheme.swatch)
-                                        .frame(width: 44, height: 44)
-                                        .overlay {
-                                            if colorSchemeRaw == scheme.rawValue {
-                                                Circle().stroke(.primary, lineWidth: 2).padding(-4)
+                                    ZStack {
+                                        Circle()
+                                            .fill(unlocked ? AnyShapeStyle(scheme.swatch) : AnyShapeStyle(Color.gray.opacity(0.25)))
+                                            .frame(width: 44, height: 44)
+                                            .overlay {
+                                                if colorSchemeRaw == scheme.rawValue {
+                                                    Circle().stroke(.primary, lineWidth: 2).padding(-4)
+                                                }
                                             }
+                                        if !unlocked {
+                                            Image(systemName: "lock.fill")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
                                         }
-                                    Text(scheme.displayName)
+                                    }
+                                    Text(unlocked ? scheme.displayName : "Lv.\(scheme.tier)")
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }

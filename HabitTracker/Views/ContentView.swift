@@ -36,11 +36,13 @@ struct ContentView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    .onChange(of: habits.map { $0.logs.count }) { _, _ in
+                        CompanionProgress.refreshUnlockedTier(habits: habits)
+                    }
                     .padding(16)
                 }
                 .background(Theme.backgroundGradient)
                 .scrollContentBackground(.hidden)
-                .navigationTitle("Habits")
                 .navigationDestination(for: Habit.self) { habit in
                     HabitDetailView(habit: habit)
                 }

@@ -1,4 +1,13 @@
 import SwiftUI
+struct AnyViewModifier: ViewModifier {
+    private let _body: (Content) -> AnyView
+    init<M: ViewModifier>(_ modifier: M) {
+        _body = { content in AnyView(content.modifier(modifier)) }
+    }
+    func body(content: Content) -> some View {
+        _body(content)
+    }
+}
 
 struct CompanionView: View {
     let species: CompanionSpecies
@@ -18,7 +27,63 @@ struct CompanionView: View {
     private var displayLabel: String {
         name.trimmingCharacters(in: .whitespaces).isEmpty ? species.displayName : name
     }
+    private struct EmberLayer: View {
+        let size: CGFloat
+        @State private var risePhase: CGFloat = 0
 
+        var body: some View {
+            TimelineView(.animation) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                ForEach(0..<6, id: \.self) { i in
+                    let speed = 0.25 + Double(i % 3) * 0.07
+                    let progress = (t * speed + Double(i) * 0.3).truncatingRemainder(dividingBy: 1)
+                    Circle()
+                        .fill(Color.orange.opacity(0.7 * (1 - progress)))
+                        .frame(width: 4, height: 4)
+                        .position(
+                            x: size * (0.3 + CGFloat(i % 3) * 0.2),
+                            y: size * (1.1 - progress * 0.9)
+                        )
+                }
+            }
+        }
+    }
+
+    private struct FrostLayer: View {
+        let size: CGFloat
+        @State private var driftPhase: CGFloat = 0
+
+        var body: some View {
+            TimelineView(.animation) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                ForEach(0..<5, id: \.self) { i in
+                    let speed = 0.15 + Double(i % 2) * 0.05
+                    let progress = (t * speed + Double(i) * 0.4).truncatingRemainder(dividingBy: 1)
+                    Image(systemName: "snowflake")
+                        .font(.system(size: size * 0.07))
+                        .foregroundStyle(.white.opacity(0.6 * (1 - progress)))
+                        .position(
+                            x: size * (0.2 + CGFloat(i % 4) * 0.18),
+                            y: size * progress * 1.1
+                        )
+                }
+            }
+        }
+    }
+
+    private struct HolographicOverlay: ViewModifier {
+        @State private var hueShift: Double = 0
+
+        func body(content: Content) -> some View {
+            content
+                .hueRotation(.degrees(hueShift))
+                .onAppear {
+                    withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
+                        hueShift = 360
+                    }
+                }
+        }
+    }
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
@@ -60,6 +125,9 @@ struct CompanionView: View {
                 .scaleEffect(isBreathing ? 1.045 : 1.0)
                 .rotationEffect(.degrees(sway))
                 .opacity(mood == .lazy ? 0.95 : 1.0)
+                .modifier(colorScheme.hasHolographicFlourish ? AnyViewModifier(HolographicOverlay()) : AnyViewModifier(EmptyModifier()))
+                if colorScheme.hasEmberFlourish { EmberLayer(size: size) }
+                if colorScheme.hasFrostFlourish { FrostLayer(size: size) }
 
                 if mood == .energetic {
                     SparkleBurst(active: sparklePhase, color: colorScheme.swatch)

@@ -26,7 +26,7 @@ struct HabitCalendarView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                ForEach(daysInMonth, id: \.self) { day in
+                ForEach(Array(daysInMonth.enumerated()), id: \.offset) { _, day in
                     if let day {
                         dayCell(for: day)
                     } else {
@@ -42,14 +42,10 @@ struct HabitCalendarView: View {
             Button(action: { changeMonth(by: -1) }) {
                 Image(systemName: "chevron.left")
             }
-
             Spacer()
-
             Text(displayedMonth, format: .dateTime.month(.wide).year())
                 .font(.headline)
-
             Spacer()
-
             Button(action: { changeMonth(by: 1) }) {
                 Image(systemName: "chevron.right")
             }
@@ -78,7 +74,7 @@ struct HabitCalendarView: View {
     }
 
     private func dayCell(for day: Date) -> some View {
-        let isCompleted = habit.logs.contains { calendar.isDate($0.completedOn, inSameDayAs: day) }
+        let isCompleted = habit.isCompleted(on: day)
         let isFuture = day > calendar.startOfDay(for: Date())
         let isScheduledDay = habit.isScheduled(on: day)
 
@@ -107,12 +103,17 @@ struct HabitCalendarView: View {
     }
 
     private func toggleDay(_ day: Date) {
-        if let existingLog = habit.logs.first(where: { calendar.isDate($0.completedOn, inSameDayAs: day) }) {
-            modelContext.delete(existingLog)
+        let dayStart = calendar.startOfDay(for: day)
+        let existingLogs = habit.logs.filter { calendar.isDate($0.completedOn, inSameDayAs: dayStart) }
+
+        if existingLogs.count >= habit.targetCount {
+            for log in existingLogs { modelContext.delete(log) }
         } else {
-            let log = HabitLog(completedOn: calendar.startOfDay(for: day))
-            log.habit = habit
-            modelContext.insert(log)
+            for _ in 0..<(habit.targetCount - existingLogs.count) {
+                let log = HabitLog(completedOn: dayStart)
+                log.habit = habit
+                modelContext.insert(log)
+            }
         }
         WidgetRefresher.reloadAll()
     }
