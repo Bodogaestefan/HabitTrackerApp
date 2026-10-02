@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct CompanionBadgeView: View {
     let species: CompanionSpecies
@@ -11,6 +12,11 @@ struct CompanionBadgeView: View {
         name.trimmingCharacters(in: .whitespaces).isEmpty ? species.displayName : name
     }
 
+    private var customImage: UIImage? {
+        guard species == .custom else { return nil }
+        return CustomAvatarStore.loadAvatarImage()
+    }
+
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
@@ -19,11 +25,20 @@ struct CompanionBadgeView: View {
                     .opacity(0.18)
                     .frame(width: size * 1.6, height: size * 1.6)
 
-                Image(systemName: species.symbolName)
-                    .font(.system(size: size))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(colorScheme.gradient(for: mood))
-                    .opacity(mood == .lazy ? 0.75 : 1.0)
+                if let avatar = customImage {
+                    Image(uiImage: avatar)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+                        .opacity(mood == .lazy ? 0.75 : 1.0)
+                } else {
+                    Image(systemName: species.symbolName)
+                        .font(.system(size: size))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(colorScheme.gradient(for: mood))
+                        .opacity(mood == .lazy ? 0.75 : 1.0)
+                }
 
                 if mood == .lazy {
                     Text("💤")

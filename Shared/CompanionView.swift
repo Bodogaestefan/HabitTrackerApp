@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+
 struct AnyViewModifier: ViewModifier {
     private let _body: (Content) -> AnyView
     init<M: ViewModifier>(_ modifier: M) {
@@ -16,6 +18,11 @@ struct CompanionView: View {
     var colorScheme: CompanionColorScheme = .classic
     var size: CGFloat = 72
 
+    @AppStorage("customCompanionAvatarTimestamp", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var avatarTimestamp: Double = 0
+    @AppStorage("customCompanionMotto", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var storedCustomMotto: String = ""
+
     @State private var isBreathing = false
     @State private var sway: Double = 0
     @State private var sparklePhase = false
@@ -27,9 +34,20 @@ struct CompanionView: View {
     private var displayLabel: String {
         name.trimmingCharacters(in: .whitespaces).isEmpty ? species.displayName : name
     }
+
+    private var customImage: UIImage? {
+        guard species == .custom else { return nil }
+        _ = avatarTimestamp // ensure dependency tracking
+        return CustomAvatarStore.loadAvatarImage()
+    }
+
+    private var customMotto: String? {
+        guard species == .custom else { return nil }
+        return storedCustomMotto.isEmpty ? nil : storedCustomMotto
+    }
+
     private struct EmberLayer: View {
         let size: CGFloat
-        @State private var risePhase: CGFloat = 0
 
         var body: some View {
             TimelineView(.animation) { timeline in
@@ -51,7 +69,6 @@ struct CompanionView: View {
 
     private struct FrostLayer: View {
         let size: CGFloat
-        @State private var driftPhase: CGFloat = 0
 
         var body: some View {
             TimelineView(.animation) { timeline in
@@ -84,8 +101,9 @@ struct CompanionView: View {
                 }
         }
     }
+
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             ZStack {
                 // Ambient glow puddle
                 Circle()
@@ -104,23 +122,36 @@ struct CompanionView: View {
 
                 // The character itself
                 ZStack {
-                    Image(systemName: species.symbolName)
-                        .font(.system(size: size))
-                        .foregroundStyle(.black.opacity(0.18))
-                        .blur(radius: 6)
-                        .offset(y: 4)
+                    if let avatar = customImage {
+                        Image(uiImage: avatar)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: size * 1.05, height: size * 1.05)
+                            .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+                                    .stroke(moodGradient, lineWidth: 2.5)
+                            )
+                            .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                    } else {
+                        Image(systemName: species.symbolName)
+                            .font(.system(size: size))
+                            .foregroundStyle(.black.opacity(0.18))
+                            .blur(radius: 6)
+                            .offset(y: 4)
 
-                    Image(systemName: species.symbolName)
-                        .font(.system(size: size))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(moodGradient)
+                        Image(systemName: species.symbolName)
+                            .font(.system(size: size))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(moodGradient)
 
-                    Image(systemName: species.symbolName)
-                        .font(.system(size: size))
-                        .foregroundStyle(
-                            LinearGradient(colors: [.white.opacity(0.55), .clear, .clear], startPoint: .topLeading, endPoint: .center)
-                        )
-                        .blendMode(.overlay)
+                        Image(systemName: species.symbolName)
+                            .font(.system(size: size))
+                            .foregroundStyle(
+                                LinearGradient(colors: [.white.opacity(0.55), .clear, .clear], startPoint: .topLeading, endPoint: .center)
+                            )
+                            .blendMode(.overlay)
+                    }
                 }
                 .scaleEffect(isBreathing ? 1.045 : 1.0)
                 .rotationEffect(.degrees(sway))
@@ -139,10 +170,20 @@ struct CompanionView: View {
             }
             .frame(width: size * 1.9, height: size * 1.9)
 
-            Text("\(displayLabel) is \(mood.caption)")
-                .font(.system(.footnote, design: .rounded, weight: .medium))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            VStack(spacing: 3) {
+                Text("\(displayLabel) is \(mood.caption)")
+                    .font(.system(.footnote, design: .rounded, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                if let motto = customMotto, !motto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("“\(motto)”")
+                        .font(.system(.caption2, design: .rounded, weight: .regular).italic())
+                        .foregroundStyle(.secondary.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                }
+            }
         }
         .onAppear { startIdleMotion() }
     }

@@ -1,10 +1,45 @@
 import SwiftUI
+import UIKit
+
+public enum CustomAvatarStore {
+    private static var cachedImage: UIImage? = nil
+    private static var lastTimestamp: Double = -1
+
+    public static func loadAvatarImage() -> UIImage? {
+        let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
+        let currentTimestamp = defaults?.double(forKey: "customCompanionAvatarTimestamp") ?? 0
+        if let cached = cachedImage, lastTimestamp == currentTimestamp, lastTimestamp != 0 {
+            return cached
+        }
+        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedModelContainer.appGroupID) else { return nil }
+        let fileURL = containerURL.appendingPathComponent("custom_companion_avatar.png")
+        guard FileManager.default.fileExists(atPath: fileURL.path),
+              let data = try? Data(contentsOf: fileURL),
+              let image = UIImage(data: data) else {
+            cachedImage = nil
+            lastTimestamp = currentTimestamp
+            return nil
+        }
+        cachedImage = image
+        lastTimestamp = currentTimestamp
+        return image
+    }
+}
 
 enum CompanionSpecies: String, CaseIterable, Identifiable {
-    case cat, dog, bird, fish, tortoise, hare, ladybug
+    case cat, dog, bird, fish, tortoise, hare, ladybug, custom
 
     var id: String { rawValue }
-    var displayName: String { rawValue.capitalized }
+    var displayName: String {
+        switch self {
+        case .custom:
+            let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
+            let customName = defaults?.string(forKey: "customCompanionSpecies") ?? ""
+            return customName.isEmpty ? "Custom (AI)" : customName
+        default:
+            return rawValue.capitalized
+        }
+    }
 
     var symbolName: String {
         switch self {
@@ -15,6 +50,10 @@ enum CompanionSpecies: String, CaseIterable, Identifiable {
         case .tortoise: return "tortoise.fill"
         case .hare: return "hare.fill"
         case .ladybug: return "ladybug.fill"
+        case .custom:
+            let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
+            let customSymbol = defaults?.string(forKey: "customCompanionSymbol") ?? ""
+            return customSymbol.isEmpty ? "sparkles" : customSymbol
         }
     }
 }
