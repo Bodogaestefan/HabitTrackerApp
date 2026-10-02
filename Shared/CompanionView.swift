@@ -126,12 +126,8 @@ struct CompanionView: View {
                         Image(uiImage: avatar)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: size * 1.05, height: size * 1.05)
+                            .frame(width: size * 2.20, height: size * 2.20)
                             .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-                                    .stroke(moodGradient, lineWidth: 2.5)
-                            )
                             .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                     } else {
                         Image(systemName: species.symbolName)

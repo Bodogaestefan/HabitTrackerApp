@@ -305,13 +305,8 @@ struct CharacterCreationView: View {
                             .scaledToFill()
                             .frame(width: 160, height: 160)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .stroke(
-                                        generatedCharacter.colorScheme.gradient(for: previewMood),
-                                        lineWidth: 3.5
-                                    )
-                            )
+                            
+                            
                             .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
                             .scaleEffect(isBreathing ? 1.03 : 0.98)
                     } else {
@@ -537,12 +532,12 @@ struct ImagePlaygroundModifier: ViewModifier {
     let onCompletion: (URL) -> Void
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.1, macOS 15.2, visionOS 2.1, *) {
+        if #available(iOS 26.1, macOS 15.2, visionOS 2.1, *) {
             content.imagePlaygroundSheet(
                 isPresented: $isPresented,
                 concept: concept,
                 onCompletion: onCompletion
-            )
+            ).imagePlaygroundGenerationStyle(.externalProvider, in: .init())
         } else {
             content
         }

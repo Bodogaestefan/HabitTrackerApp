@@ -82,7 +82,6 @@ final class CharacterGenerationService: ObservableObject {
 
                 let scheme = CompanionColorScheme(rawValue: profile.colorSchemeName.lowercased()) ?? pickFallbackScheme(for: effectivePrompt)
                 let symbol = sanitizeSymbol(profile.iconSymbol, fallbackPrompt: effectivePrompt)
-
                 return CustomCharacterData(
                     name: profile.name.trimmingCharacters(in: .whitespacesAndNewlines),
                     speciesTitle: profile.speciesTitle.trimmingCharacters(in: .whitespacesAndNewlines),

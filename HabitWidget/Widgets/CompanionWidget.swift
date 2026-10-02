@@ -41,7 +41,7 @@ struct CompanionWidgetView: View {
     var entry: CompanionEntry
 
     var body: some View {
-        CompanionBadgeView(species: entry.species, mood: entry.mood, name: entry.name, colorScheme: entry.colorScheme, size: 44)
+        CompanionBadgeView(species: entry.species, mood: entry.mood, name: entry.name, colorScheme: entry.colorScheme, size: 110)
             .padding()
             .containerBackground(.fill.tertiary, for: .widget)
     }

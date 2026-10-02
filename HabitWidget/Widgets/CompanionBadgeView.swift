@@ -23,7 +23,7 @@ struct CompanionBadgeView: View {
                 Circle()
                     .fill(colorScheme.gradient(for: mood))
                     .opacity(0.18)
-                    .frame(width: size * 1.6, height: size * 1.6)
+                    .frame(width: size * 1.0, height: size * 1.0)
 
                 if let avatar = customImage {
                     Image(uiImage: avatar)
