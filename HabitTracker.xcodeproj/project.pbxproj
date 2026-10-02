@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CB08DB8B306F86B400DC0749 /* ReadMe.txt in Resources */ = {isa = PBXBuildFile; fileRef = CB08DB8A306F86AB00DC0749 /* ReadMe.txt */; };
+		CB08DB8C306F86B400DC0749 /* ReadMe.txt in Resources */ = {isa = PBXBuildFile; fileRef = CB08DB8A306F86AB00DC0749 /* ReadMe.txt */; };
 		CB3C09C6306D1D9E00CC80F7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */; };
 		CB3C09C8306D1D9E00CC80F7 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */; };
 		CB3C09D9306D1D9F00CC80F7 /* HabitWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -47,6 +49,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CB08DB8A306F86AB00DC0749 /* ReadMe.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ReadMe.txt; sourceTree = "<group>"; };
 		CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HabitWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -125,6 +128,7 @@
 		CBF234DA306D14E800B2D881 = {
 			isa = PBXGroup;
 			children = (
+				CB08DB8A306F86AB00DC0749 /* ReadMe.txt */,
 				CB697AC5306EC837001F1897 /* CompanionProgress.swift */,
 				CB9C5D0C306E41F1003083AB /* Shared/CompanionColorScheme.swift */,
 				CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */,
@@ -233,11 +237,13 @@
 		CB3C09C1306D1D9E00CC80F7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				CB08DB8C306F86B400DC0749 /* ReadMe.txt in Resources */,
 			);
 		};
 		CBF234E1306D14E800B2D881 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				CB08DB8B306F86B400DC0749 /* ReadMe.txt in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
