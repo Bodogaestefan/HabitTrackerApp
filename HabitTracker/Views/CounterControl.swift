@@ -54,6 +54,7 @@ struct CounterControl: View {
         let log = HabitLog(completedOn: today)
         log.habit = habit
         modelContext.insert(log)
+        CompanionProgress.recordCompletion()
         bounceTrigger.toggle()
         WidgetRefresher.reloadAll()
     }
@@ -67,11 +68,13 @@ struct CounterControl: View {
                 modelContext.delete(log)
             }
         } else if clamped > todaysLogs.count {
-            for _ in 0..<(clamped - todaysLogs.count) {
+            let added = clamped - todaysLogs.count
+            for _ in 0..<added {
                 let log = HabitLog(completedOn: today)
                 log.habit = habit
                 modelContext.insert(log)
             }
+            CompanionProgress.recordCompletion(by: added)
         }
         bounceTrigger.toggle()
         WidgetRefresher.reloadAll()

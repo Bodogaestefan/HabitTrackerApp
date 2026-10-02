@@ -109,11 +109,13 @@ struct HabitCalendarView: View {
         if existingLogs.count >= habit.targetCount {
             for log in existingLogs { modelContext.delete(log) }
         } else {
-            for _ in 0..<(habit.targetCount - existingLogs.count) {
+            let added = habit.targetCount - existingLogs.count
+            for _ in 0..<added {
                 let log = HabitLog(completedOn: dayStart)
                 log.habit = habit
                 modelContext.insert(log)
             }
+            CompanionProgress.recordCompletion(by: added)
         }
         WidgetRefresher.reloadAll()
     }

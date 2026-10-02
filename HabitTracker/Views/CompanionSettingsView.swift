@@ -11,6 +11,10 @@ struct CompanionSettingsView: View {
     private var name: String = ""
     @AppStorage("companionColorScheme", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
     private var colorSchemeRaw: String = CompanionColorScheme.classic.rawValue
+    @AppStorage("companionLifetimeCompletions", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var storedLifetimeCompletions: Int = 0
+    @AppStorage("companionHighestTier", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
+    private var storedHighestTier: Int = 1
 
     private let columns = Array(repeating: GridItem(.flexible()), count: 3)
 

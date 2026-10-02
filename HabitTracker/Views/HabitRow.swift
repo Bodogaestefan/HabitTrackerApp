@@ -67,6 +67,7 @@ struct HabitRow: View {
         let log = HabitLog(completedOn: today)
         log.habit = habit
         modelContext.insert(log)
+        CompanionProgress.recordCompletion()
 
         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
             justLogged = true

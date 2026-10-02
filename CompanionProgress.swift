@@ -1,8 +1,21 @@
 import Foundation
 
 enum CompanionProgress {
-    static func totalCompletions(across habits: [Habit]) -> Int {
-        habits.reduce(0) { $0 + $1.logs.count }
+    private static let lifetimeCompletionsKey = "companionLifetimeCompletions"
+    private static let highestTierKey = "companionHighestTier"
+
+    private static var defaults: UserDefaults? {
+        UserDefaults(suiteName: SharedModelContainer.appGroupID)
+    }
+
+    static func totalCompletions(across habits: [Habit] = []) -> Int {
+        let stored = defaults?.integer(forKey: lifetimeCompletionsKey) ?? 0
+        let activeCount = habits.reduce(0) { $0 + $1.logs.count }
+        let total = max(stored, activeCount)
+        if total > stored {
+            defaults?.set(total, forKey: lifetimeCompletionsKey)
+        }
+        return total
     }
 
     static func currentTier(for totalCompletions: Int) -> Int {
@@ -22,19 +35,32 @@ enum CompanionProgress {
         return (current: totalCompletions - previous, needed: next.unlockThreshold - previous, nextSkin: next)
     }
 
+    /// Increments lifetime completions and updates the highest unlocked tier.
+    static func recordCompletion(by count: Int = 1) {
+        guard count > 0 else { return }
+        let current = defaults?.integer(forKey: lifetimeCompletionsKey) ?? 0
+        let updated = current + count
+        defaults?.set(updated, forKey: lifetimeCompletionsKey)
+
+        let storedHighest = defaults?.integer(forKey: highestTierKey) ?? 1
+        let earned = currentTier(for: updated)
+        if earned > storedHighest {
+            defaults?.set(earned, forKey: highestTierKey)
+        }
+    }
+
     /// Call this after any habit completion changes. Unlocks only ever move forward, never revoked.
     static func refreshUnlockedTier(habits: [Habit]) {
-        let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-        let storedHighest = defaults?.integer(forKey: "companionHighestTier") ?? 1
-        let earned = currentTier(for: totalCompletions(across: habits))
+        let total = totalCompletions(across: habits)
+        let storedHighest = defaults?.integer(forKey: highestTierKey) ?? 1
+        let earned = currentTier(for: total)
         if earned > storedHighest {
-            defaults?.set(earned, forKey: "companionHighestTier")
+            defaults?.set(earned, forKey: highestTierKey)
         }
     }
 
     static func highestUnlockedTier() -> Int {
-        let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-        let stored = defaults?.integer(forKey: "companionHighestTier") ?? 0
+        let stored = defaults?.integer(forKey: highestTierKey) ?? 0
         return max(stored, 1)
     }
 }
