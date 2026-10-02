@@ -127,13 +127,6 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		CB3DC4BA306F9DB10040B69E /* Shared 2 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = "Shared 2";
-			sourceTree = "<group>";
-		};
 		CBF234DA306D14E800B2D881 = {
 			isa = PBXGroup;
 			children = (
@@ -149,7 +142,6 @@
 				CB3C09C9306D1D9E00CC80F7 /* HabitWidget */,
 				CB3C09C4306D1D9E00CC80F7 /* Frameworks */,
 				CBF234E4306D14E800B2D881 /* Products */,
-				CB3DC4BA306F9DB10040B69E /* Shared 2 */,
 				CB3DC4BB306F9DBE0040B69E /* CustomCharacterManager.swift */,
 			);
 			sourceTree = "<group>";
