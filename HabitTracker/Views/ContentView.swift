@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var showingCompanionStudio = false
     @State private var showingAddHabit = false
     @State private var showingPaywall = false
+    @State private var showingCoach = false
     @StateObject private var store = StoreService.shared
 
     private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
@@ -50,6 +51,11 @@ struct ContentView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Button { showingCoach = true } label: {
+                        Label("Habit Coach", systemImage: "wand.and.sparkles")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button(action: addHabit) {
                         Label("Add Habit", systemImage: "plus")
                     }
@@ -58,14 +64,23 @@ struct ContentView: View {
             .sheet(isPresented: $showingAddHabit) { AddHabitView() }
             .sheet(isPresented: $showingCompanionStudio) { CompanionStudioView() }
             .sheet(isPresented: $showingPaywall) { PaywallView() }
+            .sheet(isPresented: $showingCoach) { HabitCoachView() }
             .task { await NotificationManager.rescheduleAll(habits) }
             .overlay {
                 if habits.isEmpty {
-                    ContentUnavailableView(
-                        "No Habits Yet",
-                        systemImage: "checkmark.circle",
-                        description: Text("Tap + to add your first habit")
-                    )
+                    ContentUnavailableView {
+                        Label("No Habits Yet", systemImage: "checkmark.circle")
+                    } description: {
+                        Text("Tap + to add a habit, or tell the Habit Coach what you want to achieve.")
+                    } actions: {
+                        Button {
+                            showingCoach = true
+                        } label: {
+                            Label("Ask the Habit Coach", systemImage: "wand.and.sparkles")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                    }
                 }
             }
         }
