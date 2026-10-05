@@ -2,21 +2,12 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \Habit.createdAt) private var habits: [Habit]
-    @AppStorage("companionSpecies", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
-    private var speciesRaw: String = CompanionSpecies.cat.rawValue
-    @State private var showingCompanionSettings = false
-    @AppStorage("companionName", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
-    private var companionName: String = ""
-    @AppStorage("companionColorScheme", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
-    private var colorSchemeRaw: String = CompanionColorScheme.classic.rawValue
+    @State private var showingCompanionStudio = false
+    @State private var showingAddHabit = false
 
-    private var colorScheme: CompanionColorScheme { CompanionColorScheme(rawValue: colorSchemeRaw) ?? .classic }
-    private var species: CompanionSpecies { CompanionSpecies(rawValue: speciesRaw) ?? .cat }
     private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
     private var totalLogs: Int { habits.reduce(0) { $0 + $1.logs.count } }
-    @State private var showingAddHabit = false
 
     var body: some View {
         NavigationStack {
@@ -25,15 +16,14 @@ struct ContentView: View {
                     // Companion scene card
                     ZStack {
                         MoodSceneView(mood: mood)
-                        CompanionView(species: species, mood: mood, name: companionName, colorScheme: colorScheme, activityCount: totalLogs)
-                            .id("\(speciesRaw)_\(companionName)_\(colorSchemeRaw)")
+                        CompanionView(mood: mood, activityCount: totalLogs)
                             .transaction { $0.animation = nil }
                     }
                     .frame(height: 200)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
                     .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .onTapGesture { showingCompanionSettings = true }
+                    .onTapGesture { showingCompanionStudio = true }
                     .padding(.vertical, 4)
 
                     ForEach(habits) { habit in
@@ -42,9 +32,6 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                }
-                .onChange(of: habits.map { $0.logs.count }) { _, _ in
-                    CompanionProgress.refreshUnlockedTier(habits: habits)
                 }
                 .padding(16)
             }
@@ -59,8 +46,7 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingAddHabit) { AddHabitView() }
-            .sheet(isPresented: $showingCompanionSettings) { CompanionSettingsView() }
-            .task { await CustomCharacterManager.shared.upgradeLegacyAvatarIfNeeded() }
+            .sheet(isPresented: $showingCompanionStudio) { CompanionStudioView() }
             .overlay {
                 if habits.isEmpty {
                     ContentUnavailableView(
@@ -70,12 +56,6 @@ struct ContentView: View {
                     )
                 }
             }
-        }
-    }
-
-    private func deleteHabits(offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(habits[index])
         }
     }
 }

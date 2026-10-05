@@ -2,18 +2,27 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// Reads the custom companion's artwork from the app group: one picture per mood,
-/// shared by the app and the widget.
-enum CustomAvatarStore {
-    static let legacyFileName = "custom_companion_avatar.png"
+/// The AI companion as the app and the widget see it: its name and motto, plus one picture per mood,
+/// all stored in the app group. The app writes it through `CustomCharacterManager`.
+enum CompanionStore {
+    static let nameKey = "customCompanionName"
+    static let speciesKey = "customCompanionSpecies"
+    static let mottoKey = "customCompanionMotto"
+    static let appearanceKey = "customCompanionAppearance"
     static let timestampKey = "customCompanionAvatarTimestamp"
     static let cutoutKey = "customCompanionAvatarIsCutout"
 
     private static var cache: [String: UIImage?] = [:]
     private static var cacheTimestamp: Double = -1
 
-    private static var defaults: UserDefaults? {
+    static var defaults: UserDefaults? {
         UserDefaults(suiteName: SharedModelContainer.appGroupID)
+    }
+
+    /// The companion's name, or nil if none has been created yet.
+    static var name: String? {
+        guard let name = defaults?.string(forKey: nameKey), !name.isEmpty else { return nil }
+        return name
     }
 
     static func fileName(for mood: CompanionMood) -> String {
@@ -31,79 +40,42 @@ enum CustomAvatarStore {
         defaults?.bool(forKey: cutoutKey) ?? false
     }
 
-    /// The artwork for a mood, falling back to the calm pose and then to an older single-picture avatar.
-    static func loadAvatarImage(for mood: CompanionMood = .content) -> UIImage? {
+    /// The artwork for a mood, falling back to the normal pose if that mood is missing.
+    static func image(for mood: CompanionMood) -> UIImage? {
         let timestamp = defaults?.double(forKey: timestampKey) ?? 0
         if timestamp != cacheTimestamp {
             cache.removeAll()
             cacheTimestamp = timestamp
         }
-        for name in [fileName(for: mood), fileName(for: .content), legacyFileName] {
-            if let image = image(named: name) {
-                return image
+        for name in [fileName(for: mood), fileName(for: .content)] {
+            if let cached = cache[name] {
+                if let cached { return cached }
+                continue
             }
+            let image = fileURL(named: name)
+                .flatMap { try? Data(contentsOf: $0) }
+                .flatMap { UIImage(data: $0) }
+            cache[name] = image
+            if let image { return image }
         }
         return nil
     }
 
     /// A downscaled copy of the mood artwork for widgets. WidgetKit refuses to render images much
     /// larger than the widget itself, which leaves the widget stuck on its previous snapshot.
-    static func loadAvatarThumbnail(for mood: CompanionMood, maxPixelSize: Int) -> UIImage? {
+    static func thumbnail(for mood: CompanionMood, maxPixelSize: Int) -> UIImage? {
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
         ] as CFDictionary
-        for name in [fileName(for: mood), fileName(for: .content), legacyFileName] {
+        for name in [fileName(for: mood), fileName(for: .content)] {
             guard let url = fileURL(named: name),
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { continue }
             return UIImage(cgImage: thumbnail)
         }
         return nil
-    }
-
-    private static func image(named name: String) -> UIImage? {
-        if let cached = cache[name] {
-            return cached
-        }
-        let image = fileURL(named: name)
-            .flatMap { try? Data(contentsOf: $0) }
-            .flatMap { UIImage(data: $0) }
-        cache[name] = image
-        return image
-    }
-}
-
-enum CompanionSpecies: String, CaseIterable, Identifiable {
-    case cat, dog, bird, fish, tortoise, hare, ladybug, custom
-
-    var id: String { rawValue }
-    var displayName: String {
-        switch self {
-        case .custom:
-            let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-            let customName = defaults?.string(forKey: "customCompanionSpecies") ?? ""
-            return customName.isEmpty ? "Custom (AI)" : customName
-        default:
-            return rawValue.capitalized
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .cat: return "cat.fill"
-        case .dog: return "dog.fill"
-        case .bird: return "bird.fill"
-        case .fish: return "fish.fill"
-        case .tortoise: return "tortoise.fill"
-        case .hare: return "hare.fill"
-        case .ladybug: return "ladybug.fill"
-        case .custom:
-            let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-            let customSymbol = defaults?.string(forKey: "customCompanionSymbol") ?? ""
-            return customSymbol.isEmpty ? "sparkles" : customSymbol
-        }
     }
 }
 
@@ -133,19 +105,36 @@ enum CompanionMood: String, CaseIterable {
         return .lazy
     }
 
+    var title: String {
+        switch self {
+        case .energetic: return "Very Happy"
+        case .content: return "Normal"
+        case .lazy: return "Sad"
+        }
+    }
+
     var caption: String {
         switch self {
         case .energetic: return "full of energy today!"
         case .content: return "doing alright."
-        case .lazy: return "feeling a little lazy..."
+        case .lazy: return "feeling a little down..."
         }
     }
 
-    var accentColor: Color {
+    /// The sky of the mood's scene, top to horizon. Shared by the home scene and the widget.
+    var skyColors: [Color] {
         switch self {
-        case .energetic: return Theme.mint
-        case .content: return Theme.amber
-        case .lazy: return Theme.coral
+        case .energetic:
+            return [Color(red: 0.33, green: 0.65, blue: 0.98), Color(red: 0.58, green: 0.82, blue: 1.0), Color(red: 1.0, green: 0.91, blue: 0.70)]
+        case .content:
+            return [Color(red: 0.68, green: 0.78, blue: 0.97), Color(red: 0.85, green: 0.86, blue: 0.98), Color(red: 0.99, green: 0.90, blue: 0.84)]
+        case .lazy:
+            return [Color(red: 0.16, green: 0.20, blue: 0.32), Color(red: 0.27, green: 0.32, blue: 0.45), Color(red: 0.40, green: 0.45, blue: 0.56)]
         }
+    }
+
+    /// Text that reads well on top of `skyColors`.
+    var textOnSky: Color {
+        self == .lazy ? .white : Color(red: 0.12, green: 0.16, blue: 0.28)
     }
 }

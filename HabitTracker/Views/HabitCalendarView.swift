@@ -115,7 +115,6 @@ struct HabitCalendarView: View {
                 log.habit = habit
                 modelContext.insert(log)
             }
-            CompanionProgress.recordCompletion(by: added)
         }
         WidgetRefresher.reloadAll(after: modelContext)
     }

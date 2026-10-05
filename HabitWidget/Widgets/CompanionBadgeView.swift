@@ -1,63 +1,52 @@
 import SwiftUI
 import UIKit
 
+/// The companion's current mood pose for the widget, or a prompt to create one in the app.
 struct CompanionBadgeView: View {
-    let species: CompanionSpecies
     let mood: CompanionMood
-    var name: String = ""
-    var colorScheme: CompanionColorScheme = .classic
+    let name: String?
     var size: CGFloat = 44
 
-    private var displayLabel: String {
-        name.trimmingCharacters(in: .whitespaces).isEmpty ? species.displayName : name
-    }
-
-    private var customImage: UIImage? {
-        guard species == .custom else { return nil }
+    private var artwork: UIImage? {
         // Three pixels per point covers every device scale.
-        return CustomAvatarStore.loadAvatarThumbnail(for: mood, maxPixelSize: Int(size * 3))
+        CompanionStore.thumbnail(for: mood, maxPixelSize: Int(size * 3))
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle()
-                    .fill(colorScheme.gradient(for: mood))
-                    .opacity(0.18)
-                    .frame(width: size * 1.0, height: size * 1.0)
-
-                if let avatar = customImage, CustomAvatarStore.isCutout {
-                    Image(uiImage: avatar)
+        if let name, let artwork {
+            VStack(spacing: 4) {
+                if CompanionStore.isCutout {
+                    Image(uiImage: artwork)
                         .resizable()
                         .scaledToFit()
                         .frame(width: size, height: size)
                         .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
-                } else if let avatar = customImage {
-                    Image(uiImage: avatar)
+                } else {
+                    Image(uiImage: artwork)
                         .resizable()
                         .scaledToFill()
                         .frame(width: size, height: size)
                         .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
-                        .opacity(mood == .lazy ? 0.75 : 1.0)
-                } else {
-                    Image(systemName: species.symbolName)
-                        .font(.system(size: size))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(colorScheme.gradient(for: mood))
-                        .opacity(mood == .lazy ? 0.75 : 1.0)
                 }
 
-                if mood == .lazy {
-                    Text("💤")
-                        .font(.system(size: size * 0.3))
-                        .offset(x: size * 0.45, y: -size * 0.45)
-                }
+                Text(name)
+                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                    .foregroundStyle(mood.textOnSky)
+                    .lineLimit(1)
+                Text(mood.title)
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundStyle(mood.textOnSky.opacity(0.75))
             }
-
-            Text(displayLabel)
-                .font(.system(.caption2, design: .rounded, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(mood.textOnSky)
+                Text("Create your companion in the app")
+                    .font(.system(.caption, design: .rounded, weight: .medium))
+                    .foregroundStyle(mood.textOnSky)
+                    .multilineTextAlignment(.center)
+            }
         }
     }
 }

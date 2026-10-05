@@ -6,6 +6,14 @@ enum Theme {
     static let coral = Color(red: 0.98, green: 0.42, blue: 0.42)
     static let amber = Color(red: 0.95, green: 0.68, blue: 0.24)
 
+    /// The companion's accent: a modern indigo-to-violet used for its AI features.
+    static let accent = Color(red: 0.40, green: 0.35, blue: 0.96)
+    static let accentGradient = LinearGradient(
+        colors: [Color(red: 0.36, green: 0.40, blue: 0.98), Color(red: 0.62, green: 0.33, blue: 0.95)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
     static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
 
     static var backgroundGradient: LinearGradient {

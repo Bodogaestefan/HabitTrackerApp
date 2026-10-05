@@ -54,7 +54,6 @@ struct CounterControl: View {
         let log = HabitLog(completedOn: today)
         log.habit = habit
         modelContext.insert(log)
-        CompanionProgress.recordCompletion()
         bounceTrigger.toggle()
         WidgetRefresher.reloadAll(after: modelContext)
     }
@@ -74,7 +73,6 @@ struct CounterControl: View {
                 log.habit = habit
                 modelContext.insert(log)
             }
-            CompanionProgress.recordCompletion(by: added)
         }
         bounceTrigger.toggle()
         WidgetRefresher.reloadAll(after: modelContext)

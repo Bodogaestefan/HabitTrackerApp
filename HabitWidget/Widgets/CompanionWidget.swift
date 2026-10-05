@@ -4,39 +4,32 @@ import SwiftData
 
 struct CompanionEntry: TimelineEntry {
     let date: Date
-    let species: CompanionSpecies
     let mood: CompanionMood
-    let name: String
-    let colorScheme: CompanionColorScheme
+    /// Nil until a companion has been created in the app.
+    let name: String?
 }
 
 struct CompanionProvider: TimelineProvider {
     func placeholder(in context: Context) -> CompanionEntry {
-        CompanionEntry(date: Date(), species: .cat, mood: .content, name: "Buddy", colorScheme: .classic)
+        CompanionEntry(date: Date(), mood: .energetic, name: CompanionStore.name)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CompanionEntry) -> Void) {
-        completion(placeholder(in: context))
+        completion(currentEntry())
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CompanionEntry>) -> Void) {
-        let modelContext = ModelContext(SharedModelContainer.container)
-        let habits = (try? modelContext.fetch(FetchDescriptor<Habit>())) ?? []
-
-        let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-        let speciesRaw = defaults?.string(forKey: "companionSpecies") ?? CompanionSpecies.cat.rawValue
-        let species = CompanionSpecies(rawValue: speciesRaw) ?? .cat
-        let mood = CompanionMood.calculate(from: habits)
-        let name = defaults?.string(forKey: "companionName") ?? ""
-        let colorSchemeRaw = defaults?.string(forKey: "companionColorScheme") ?? CompanionColorScheme.classic.rawValue
-        let colorScheme = CompanionColorScheme(rawValue: colorSchemeRaw) ?? .classic
-
-        let entry = CompanionEntry(date: Date(), species: species, mood: mood, name: name, colorScheme: colorScheme)
         // Refresh every two hours, and at midnight so the mood starts fresh for the new day.
         let calendar = Calendar.current
         let inTwoHours = calendar.date(byAdding: .hour, value: 2, to: Date())!
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
-        completion(Timeline(entries: [entry], policy: .after(min(inTwoHours, midnight))))
+        completion(Timeline(entries: [currentEntry()], policy: .after(min(inTwoHours, midnight))))
+    }
+
+    private func currentEntry() -> CompanionEntry {
+        let modelContext = ModelContext(SharedModelContainer.container)
+        let habits = (try? modelContext.fetch(FetchDescriptor<Habit>())) ?? []
+        return CompanionEntry(date: Date(), mood: CompanionMood.calculate(from: habits), name: CompanionStore.name)
     }
 }
 
@@ -44,9 +37,10 @@ struct CompanionWidgetView: View {
     var entry: CompanionEntry
 
     var body: some View {
-        CompanionBadgeView(species: entry.species, mood: entry.mood, name: entry.name, colorScheme: entry.colorScheme, size: 110)
-            .padding()
-            .containerBackground(.fill.tertiary, for: .widget)
+        CompanionBadgeView(mood: entry.mood, name: entry.name, size: 100)
+            .containerBackground(for: .widget) {
+                LinearGradient(colors: entry.mood.skyColors, startPoint: .top, endPoint: .bottom)
+            }
     }
 }
 
