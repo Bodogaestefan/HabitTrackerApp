@@ -4,6 +4,8 @@ import UIKit
 struct CustomCharacterData: Equatable {
     var name: String
     var speciesTitle: String
+    /// Exactly what the character is, in plain words (e.g. "snake plant"), so drawings stay true to the description.
+    var subject: String
     var motto: String
     /// What the character looks like, fed to the image generator so every mood pose shows the same character.
     var appearance: String
@@ -38,6 +40,7 @@ final class CustomCharacterManager {
         return CustomCharacterData(
             name: name,
             speciesTitle: defaults?.string(forKey: CompanionStore.speciesKey) ?? "",
+            subject: defaults?.string(forKey: CompanionStore.subjectKey) ?? "",
             motto: defaults?.string(forKey: CompanionStore.mottoKey) ?? "",
             appearance: defaults?.string(forKey: CompanionStore.appearanceKey) ?? ""
         )
@@ -46,6 +49,7 @@ final class CustomCharacterManager {
     func save(character: CustomCharacterData) {
         defaults?.set(character.name, forKey: CompanionStore.nameKey)
         defaults?.set(character.speciesTitle, forKey: CompanionStore.speciesKey)
+        defaults?.set(character.subject, forKey: CompanionStore.subjectKey)
         defaults?.set(character.motto, forKey: CompanionStore.mottoKey)
         defaults?.set(character.appearance, forKey: CompanionStore.appearanceKey)
     }
@@ -81,7 +85,7 @@ final class CustomCharacterManager {
 
     /// Removes the companion and its artwork entirely.
     func deleteCharacter() {
-        for key in [CompanionStore.nameKey, CompanionStore.speciesKey, CompanionStore.mottoKey, CompanionStore.appearanceKey] {
+        for key in [CompanionStore.nameKey, CompanionStore.speciesKey, CompanionStore.subjectKey, CompanionStore.mottoKey, CompanionStore.appearanceKey] {
             defaults?.removeObject(forKey: key)
         }
         deleteArtwork()

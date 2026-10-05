@@ -7,6 +7,7 @@ import UIKit
 enum CompanionStore {
     static let nameKey = "customCompanionName"
     static let speciesKey = "customCompanionSpecies"
+    static let subjectKey = "customCompanionSubject"
     static let mottoKey = "customCompanionMotto"
     static let appearanceKey = "customCompanionAppearance"
     static let timestampKey = "customCompanionAvatarTimestamp"

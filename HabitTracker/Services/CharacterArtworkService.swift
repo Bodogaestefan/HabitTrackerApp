@@ -9,8 +9,9 @@ import Vision
 /// Draws the companion in all three moods with Image Playground's on-device Animation style, in the background
 /// (no Playground UI), then lifts the character off its background so it can be animated.
 ///
-/// The on-device image model tends to soften emotions and copy the reference pose, so on iOS 27 every pose is
-/// checked by the on-device Apple Intelligence model and redrawn, more exaggerated, if the mood doesn't read.
+/// Image Playground leans toward friendly, smiling pictures and copies the expression of any reference image,
+/// so mood poses follow an explicit plan (see `attemptPlan`) and, where the on-device model can see images
+/// (iOS 27), every pose is checked by `PoseReviewer` and redrawn if the mood doesn't read.
 @MainActor
 final class CharacterArtworkService: ObservableObject {
     static let shared = CharacterArtworkService()
@@ -31,10 +32,8 @@ final class CharacterArtworkService: ObservableObject {
 
     @Published private(set) var step: Step = .idle
 
-    /// The normal pose is drawn first and becomes the reference the other moods are redrawn from,
-    /// so all three show the same character.
+    /// The normal pose is drawn first; the other moods are drawn to match it.
     static let drawingOrder: [CompanionMood] = [.content, .energetic, .lazy]
-    static let maxAttempts = 3
 
     var isWorking: Bool { step != .idle }
 
@@ -47,7 +46,7 @@ final class CharacterArtworkService: ObservableObject {
     ) async throws -> CompanionArtwork {
         defer { step = .idle }
         let renderer = try await PlaygroundRenderer()
-        let reviewer = PoseReviewer.makeIfAvailable()
+        var reviewer = PoseReviewer.makeIfAvailable()
 
         var drawn: [CompanionMood: CGImage] = [:]
         var missingMoods: Set<CompanionMood> = []
@@ -56,7 +55,7 @@ final class CharacterArtworkService: ObservableObject {
             try Task.checkCancellation()
             let reference = drawn[.content]
             do {
-                let pose = try await drawPose(mood, of: character, reference: reference, renderer: renderer, reviewer: reviewer, onPose: onPose)
+                let pose = try await drawPose(mood, of: character, reference: reference, renderer: renderer, reviewer: &reviewer, onPose: onPose)
                 drawn[mood] = pose.image
                 onPose(mood, UIImage(cgImage: pose.image))
                 if !pose.confirmed {
@@ -79,57 +78,88 @@ final class CharacterArtworkService: ObservableObject {
             artwork = CompanionArtwork(poses: drawn.mapValues { UIImage(cgImage: $0) }, isCutout: false)
         }
         artwork.missingMoods = missingMoods
-        artwork.unconfirmedMoods = reviewer == nil ? [] : weakMoods
+        artwork.unconfirmedMoods = weakMoods
         return artwork
     }
 
-    /// Draws one mood, checking each attempt and redrawing it more exaggerated until the mood reads clearly.
+    /// How one pose is drawn.
+    enum Attempt: Equatable {
+        /// From the description alone. `strong` exaggerates the emotion.
+        case fresh(strong: Bool)
+        /// Redraws the normal pose with a new expression (iOS 27's edit mode), keeping the character identical.
+        case edit
+    }
+
+    /// The order in which to try drawing a mood.
+    ///
+    /// A reference image keeps the character consistent but drags its expression along, so it's only used
+    /// where it can be verified: with iOS 27's edit mode and the on-device check. Without the check, mood
+    /// poses are drawn from the description, which reliably changes the expression.
+    static func attemptPlan(for mood: CompanionMood, hasReference: Bool, canVerify: Bool) -> [Attempt] {
+        guard mood != .content else {
+            return canVerify ? [.fresh(strong: false), .fresh(strong: false)] : [.fresh(strong: false)]
+        }
+        guard canVerify else {
+            return [.fresh(strong: true)]
+        }
+        let edit: [Attempt] = hasReference && PlaygroundRenderer.canEdit ? [.edit] : []
+        return edit + [.fresh(strong: false), .fresh(strong: true)]
+    }
+
+    /// Draws one mood following `attemptPlan`, checking each attempt when possible.
     /// Returns the best attempt and whether the check confirmed it.
     private func drawPose(
         _ mood: CompanionMood,
         of character: CustomCharacterData,
         reference: CGImage?,
         renderer: PlaygroundRenderer,
-        reviewer: PoseReviewer?,
+        reviewer: inout PoseReviewer?,
         onPose: (CompanionMood, UIImage) -> Void
     ) async throws -> (image: CGImage, confirmed: Bool) {
+        let plan = Self.attemptPlan(for: mood, hasReference: reference != nil, canVerify: reviewer != nil)
         var best: (image: CGImage, score: Int)?
         var lastError: Error?
 
-        for attempt in 1...Self.maxAttempts {
+        for (index, attempt) in plan.enumerated() {
             try Task.checkCancellation()
-            step = .drawing(mood, attempt: attempt)
-            let exaggerated = attempt > 1
-            // Last resort: drop the reference image, which the model sometimes copies expression and all.
-            let useReference = reference != nil && attempt < Self.maxAttempts
+            step = .drawing(mood, attempt: index + 1)
 
             let image: CGImage
             do {
-                image = try await renderer.draw(
-                    CompanionArtPrompt.concepts(for: character, mood: mood, reference: useReference ? reference : nil, exaggerated: exaggerated),
-                    editing: useReference
-                )
+                let concepts: [ImagePlaygroundConcept]
+                switch attempt {
+                case .edit:
+                    concepts = CompanionArtPrompt.editConcepts(for: character, mood: mood, reference: reference!)
+                case .fresh(let strong):
+                    concepts = CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong)
+                }
+                image = try await renderer.draw(concepts, editing: attempt == .edit)
             } catch where !Self.isCancellation(error) {
-                print("Companion \(mood.rawValue) attempt \(attempt) failed: \(error)")
+                print("Companion \(mood.rawValue) attempt \(index + 1) (\(attempt)) failed: \(error)")
                 lastError = error
                 continue
             }
 
-            guard let reviewer else {
+            guard let checker = reviewer else {
+                // Nothing can verify it; a drawing from the description is the best bet.
+                if attempt == .edit { continue }
                 return (image, true)
             }
             onPose(mood, UIImage(cgImage: image))
             step = .checking(mood)
-            guard let review = await reviewer.review(image, shouldShow: mood, reference: reference) else {
-                // The check itself failed; don't hold the drawing back because of it.
+            guard let review = await checker.review(image, subject: CompanionArtPrompt.subjectName(for: character), reference: reference) else {
+                // The check isn't working; stop relying on it for the rest of this drawing.
+                reviewer = nil
+                if attempt == .edit { continue }
                 return (image, true)
             }
-            print("Companion \(mood.rawValue) attempt \(attempt): \(review)")
-            if review.passes {
+            let verdict = review.judge(for: mood)
+            print("Companion \(mood.rawValue) attempt \(index + 1) (\(attempt)): \(review) -> \(verdict.passes ? "pass" : "fail")")
+            if verdict.passes {
                 return (image, true)
             }
-            if review.score > (best?.score ?? -1) {
-                best = (image, review.score)
+            if verdict.score > (best?.score ?? -1) {
+                best = (image, verdict.score)
             }
         }
 
@@ -150,70 +180,135 @@ final class CharacterArtworkService: ObservableObject {
     }
 }
 
-/// The hidden prompt behind every companion drawing. Image Playground responds best to several short
-/// concepts, so the mood, the character and the framing are passed separately. The mood comes first and
-/// is spelled out in face, eyes and body language, because a single soft phrase barely changes the drawing.
+/// The hidden prompt behind every companion drawing.
+///
+/// Image Playground works from a handful of short concepts rather than one long prompt, so each concept
+/// carries one idea: the emotion on the face, the body language, a mood prop, the subject, its look.
+/// Guidelines followed here:
+/// - Emotions are described as concrete, drawable features (mouth corners, eyebrows, tears, posture),
+///   because abstract words like "sad" alone are usually ignored in favor of a friendly smile.
+/// - Sadness gets a prop (a small rain cloud) because a prop survives even when the face comes out soft.
+/// - Nothing is phrased as a negative ("not smiling"): image models tend to draw what is named.
 enum CompanionArtPrompt {
-    static func concepts(
-        for character: CustomCharacterData,
-        mood: CompanionMood,
-        reference: CGImage?,
-        exaggerated: Bool = false
-    ) -> [ImagePlaygroundConcept] {
-        var concepts: [ImagePlaygroundConcept] = expression(for: mood).map { .text($0) }
-        if exaggerated, mood != .content {
-            concepts.insert(.text("exaggerated cartoon emotion, obvious at first glance"), at: 0)
-        }
-        if let reference {
-            concepts.append(.image(reference))
-        }
-        concepts.append(.text(subject(for: character)))
-        concepts.append(.text("full body, centered, facing the viewer, plain soft background"))
+    /// Concepts for drawing a pose from the description alone.
+    static func concepts(for character: CustomCharacterData, mood: CompanionMood, strong: Bool = false) -> [ImagePlaygroundConcept] {
+        var concepts: [ImagePlaygroundConcept] = expression(for: mood, strong: strong).map { .text($0) }
+        concepts.append(.text("\(subjectName(for: character)), full body, centered, facing the viewer"))
+        concepts.append(.text(look(for: character)))
         return concepts
     }
 
-    static func subject(for character: CustomCharacterData) -> String {
-        let appearance = character.appearance.trimmingCharacters(in: .whitespacesAndNewlines)
-        let look = appearance.isEmpty ? character.speciesTitle : appearance
-        // Kept emotion-neutral so it doesn't pull every pose toward a smile.
-        return "\(look), cute mascot creature with big expressive eyes and a clearly readable face"
+    /// Concepts for redrawing the normal pose with a new expression (iOS 27 edit mode). The instructions
+    /// are imperative because they describe a change to the reference rather than a new picture.
+    static func editConcepts(for character: CustomCharacterData, mood: CompanionMood, reference: CGImage) -> [ImagePlaygroundConcept] {
+        [.image(reference)] + editInstructions(for: mood).map { .text($0) } + [.text("keep the same \(subjectName(for: character)), colors and markings")]
     }
 
-    static func expression(for mood: CompanionMood) -> [String] {
+    /// What the character is, e.g. "snake plant".
+    static func subjectName(for character: CustomCharacterData) -> String {
+        let subject = character.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        return subject.isEmpty ? character.speciesTitle : subject
+    }
+
+    static func look(for character: CustomCharacterData) -> String {
+        let appearance = character.appearance.trimmingCharacters(in: .whitespacesAndNewlines)
+        let look = appearance.isEmpty ? subjectName(for: character) : appearance
+        // Eyebrows and a mouth are what carry an expression, so every character gets them;
+        // "character" rather than "creature" keeps plants and objects from becoming animals.
+        return "\(look), cute cartoon character with big expressive eyes, expressive eyebrows and a mouth, plain soft background"
+    }
+
+    static func expression(for mood: CompanionMood, strong: Bool) -> [String] {
         switch mood {
         case .energetic:
             return [
-                "extremely happy, ecstatic, laughing out loud",
-                "huge wide open-mouth smile, eyes curved shut with joy, rosy blushing cheeks",
-                "jumping in the air with both arms raised high in celebration"
+                strong ? "ecstatic, exaggerated cartoon joy, laughing out loud" : "overjoyed and laughing",
+                "wide open-mouth smile, eyes squeezed shut with joy, eyebrows raised high, rosy cheeks",
+                "jumping for joy with both arms raised high"
             ]
         case .content:
             return [
-                "neutral calm everyday expression, small relaxed closed-mouth smile",
-                "eyes fully open, looking straight ahead",
-                "standing still, arms relaxed at its sides"
+                "calm and content, relaxed face, small closed-mouth smile",
+                "eyes open, looking straight at the viewer",
+                "standing still, arms resting at its sides"
             ]
         case .lazy:
             return [
-                "very sad and unhappy, crying",
-                "big tears running down its cheeks, deep frown, eyebrows tilted up, teary eyes looking down",
-                "slumped shoulders, head hanging low, arms drooping"
+                strong ? "heartbroken, exaggerated cartoon sadness, crying" : "sad and gloomy",
+                "deep frown with the corners of the mouth turned down, eyebrows tilted up in the middle, teary eyes looking down, a tear rolling down its cheek",
+                "slumped shoulders, head hanging low, arms drooping",
+                "a small grey rain cloud floating above its head"
+            ]
+        }
+    }
+
+    static func editInstructions(for mood: CompanionMood) -> [String] {
+        switch mood {
+        case .energetic:
+            return [
+                "change its expression to overjoyed: laughing with a wide open-mouth smile, eyes squeezed shut with joy",
+                "make it jump for joy with both arms raised high"
+            ]
+        case .content:
+            return []
+        case .lazy:
+            return [
+                "change its expression to sad: deep frown, eyebrows tilted up, teary eyes looking down, a tear on its cheek",
+                "make it slump with its head hanging low",
+                "add a small grey rain cloud above its head"
             ]
         }
     }
 }
 
-/// Uses the on-device Apple Intelligence model (iOS 27, which can see images) to check that a drawing shows
-/// the intended mood and is still the same character as the normal pose.
+/// Uses the on-device Apple Intelligence model (iOS 27, which can see images) to check a drawing.
+///
+/// Small models asked "what emotion is this?" tend to answer with the emotion they expect, so the check
+/// first has the model describe what is literally drawn (mouth, eyes, tears, posture) without being told the
+/// intended mood, and the mood is then decided in code from that description.
 struct PoseReviewer {
     struct Review: CustomStringConvertible {
-        var matchesMood: Bool
+        var seen: String
+        var showsSubject: Bool
+        var mouth: String
+        var eyes: String
+        var tears: Bool
+        var posture: String
         var sameCharacter: Bool
-        var intensity: Int
 
-        var passes: Bool { matchesMood && sameCharacter && intensity >= 6 }
-        var score: Int { (matchesMood ? 100 : 0) + (sameCharacter ? 50 : 0) + intensity }
-        var description: String { "mood \(matchesMood ? "ok" : "wrong"), same character \(sameCharacter), intensity \(intensity)/10" }
+        var description: String {
+            "saw \"\(seen)\", subject \(showsSubject), mouth \(mouth), eyes \(eyes), tears \(tears), posture \(posture), same character \(sameCharacter)"
+        }
+
+        /// Whether the drawing reads as `mood`, and a score for picking the best attempt.
+        func judge(for mood: CompanionMood) -> (passes: Bool, score: Int) {
+            let bigSmile = mouth == PoseLabels.Mouth.bigSmile
+            let smiling = bigSmile || mouth == PoseLabels.Mouth.smallSmile
+            let joy = (bigSmile ? 2 : 0)
+                + (eyes == PoseLabels.Eyes.joyful ? 1 : 0)
+                + (posture == PoseLabels.Posture.cheering ? 1 : 0)
+            let sorrow = ([PoseLabels.Mouth.frown, PoseLabels.Mouth.crying].contains(mouth) ? 2 : 0)
+                + ([PoseLabels.Eyes.droopy, PoseLabels.Eyes.teary].contains(eyes) ? 1 : 0)
+                + (tears ? 1 : 0)
+                + (posture == PoseLabels.Posture.slumped ? 1 : 0)
+
+            let matches: Bool
+            let strength: Int
+            switch mood {
+            case .energetic:
+                matches = joy >= 2 && sorrow == 0
+                strength = joy
+            case .content:
+                matches = !bigSmile && sorrow == 0 && posture != PoseLabels.Posture.cheering
+                strength = matches ? 3 : 0
+            case .lazy:
+                matches = sorrow >= 2 && !smiling
+                strength = sorrow
+            }
+            let passes = showsSubject && sameCharacter && matches
+            let score = (showsSubject ? 200 : 0) + (matches ? 100 : 0) + (sameCharacter ? 50 : 0) + strength * 10
+            return (passes, score)
+        }
     }
 
     static func makeIfAvailable() -> PoseReviewer? {
@@ -223,10 +318,10 @@ struct PoseReviewer {
         return PoseReviewer()
     }
 
-    func review(_ image: CGImage, shouldShow mood: CompanionMood, reference: CGImage?) async -> Review? {
+    func review(_ image: CGImage, subject: String, reference: CGImage?) async -> Review? {
         guard #available(iOS 27.0, *) else { return nil }
         do {
-            return try await Self.ask(image, mood: mood, reference: reference)
+            return try await Self.describe(image, subject: subject, reference: reference)
         } catch {
             print("Companion pose check failed: \(error)")
             return nil
@@ -234,51 +329,89 @@ struct PoseReviewer {
     }
 
     @available(iOS 27.0, *)
-    private static func ask(_ image: CGImage, mood: CompanionMood, reference: CGImage?) async throws -> Review {
+    private static func describe(_ image: CGImage, subject: String, reference: CGImage?) async throws -> Review {
         let session = LanguageModelSession(instructions: """
-            You check drawings of a cartoon companion character for a habit app. Judge only what is visible \
-            in the face and body language. Be strict: a gentle smile is neutral, not very happy, and a plain \
-            face is neutral, not sad.
+            You inspect drawings of a cartoon character and report exactly what is drawn, like a careful \
+            witness. Describe only what you can see; never guess what the character is meant to feel.
+
+            How to read a face:
+            - Mouth: corners turned up is a smile; a wide open smile or laughter is a big smile; corners turned \
+            down is a frown; a straight line is neutral.
+            - Eyes: curved shut like upside-down U shapes means joy; half-closed, downcast or watery eyes are droopy \
+            or teary.
+            - Tears are visible drops on or under the eyes or cheeks.
+            - A plant or object character still has a face and posture; read them the same way.
             """)
         let response = try await session.respond(generating: PoseVerdict.self) {
             if let reference {
                 "Reference drawing of the character:"
                 Attachment(reference)
-                "Drawing to check:"
-            } else {
-                "Drawing to check:"
             }
+            "Drawing to inspect:"
             Attachment(image)
-            "What emotion does the character in the drawing to check show?"
+            "The character is supposed to be: \(subject). Inspect the drawing."
         }
         let verdict = response.content
         return Review(
-            matchesMood: verdict.emotion == label(for: mood),
+            seen: verdict.seen,
+            showsSubject: verdict.showsSubject,
+            mouth: verdict.mouth,
+            eyes: verdict.eyes,
+            tears: verdict.tears,
+            posture: verdict.posture,
             // The normal pose has nothing to compare against.
-            sameCharacter: reference == nil || verdict.sameCharacterAsReference,
-            intensity: verdict.intensity
+            sameCharacter: reference == nil || verdict.sameCharacterAsReference
         )
-    }
-
-    private static func label(for mood: CompanionMood) -> String {
-        switch mood {
-        case .energetic: return "very happy"
-        case .content: return "neutral"
-        case .lazy: return "sad"
-        }
     }
 }
 
+/// The fixed answers the reviewer chooses from, shared by `PoseVerdict` and `PoseReviewer.Review.judge`.
+private enum PoseLabels {
+    enum Mouth {
+        static let bigSmile = "wide open smile or laughing"
+        static let smallSmile = "small smile"
+        static let neutral = "closed, flat or neutral"
+        static let frown = "frown or pout, corners turned down"
+        static let crying = "open and crying or wailing"
+    }
+
+    enum Eyes {
+        static let joyful = "squeezed shut with joy or sparkling"
+        static let relaxed = "open and relaxed"
+        static let droopy = "droopy, half-closed or looking down"
+        static let teary = "teary or crying"
+    }
+
+    enum Posture {
+        static let cheering = "jumping or arms raised"
+        static let relaxed = "standing or sitting relaxed"
+        static let slumped = "slumped, hunched or head hanging"
+    }
+}
+
+/// What the reviewer reports. Fields are generated in order, so the literal description comes before any judgment.
 @available(iOS 27.0, *)
-@Generable(description: "A strict assessment of a character drawing")
+@Generable(description: "A literal description of a cartoon character drawing")
 private struct PoseVerdict {
-    @Guide(description: "The emotion the character shows", .anyOf(["very happy", "neutral", "sad"]))
-    var emotion: String
+    @Guide(description: "What the drawing shows, in 2 to 6 plain words, e.g. grey hamster standing")
+    var seen: String
 
-    @Guide(description: "How strongly and obviously that emotion shows, from 0 (barely) to 10 (unmistakable)", .range(0...10))
-    var intensity: Int
+    @Guide(description: "True only if the character is clearly the supposed subject, not a different animal, creature or thing")
+    var showsSubject: Bool
 
-    @Guide(description: "True if it is clearly the same character as the reference drawing: same species, colors and signature features. True if there is no reference drawing.")
+    @Guide(description: "The mouth exactly as drawn", .anyOf([PoseLabels.Mouth.bigSmile, PoseLabels.Mouth.smallSmile, PoseLabels.Mouth.neutral, PoseLabels.Mouth.frown, PoseLabels.Mouth.crying]))
+    var mouth: String
+
+    @Guide(description: "The eyes exactly as drawn", .anyOf([PoseLabels.Eyes.joyful, PoseLabels.Eyes.relaxed, PoseLabels.Eyes.droopy, PoseLabels.Eyes.teary]))
+    var eyes: String
+
+    @Guide(description: "True only if tears or teardrops are visibly drawn")
+    var tears: Bool
+
+    @Guide(description: "The body posture", .anyOf([PoseLabels.Posture.cheering, PoseLabels.Posture.relaxed, PoseLabels.Posture.slumped]))
+    var posture: String
+
+    @Guide(description: "True if it is clearly the same character as the reference drawing: same species, colors and markings. True if there is no reference drawing.")
     var sameCharacterAsReference: Bool
 }
 
@@ -288,6 +421,12 @@ private struct PoseVerdict {
 private struct PlaygroundRenderer {
     private let creator: ImageCreator
     private let style: ImagePlaygroundStyle
+
+    /// Whether Image Playground can redraw an existing image with changes (iOS 27).
+    static var canEdit: Bool {
+        if #available(iOS 27.0, *) { return true }
+        return false
+    }
 
     init() async throws {
         creator = try await ImageCreator()

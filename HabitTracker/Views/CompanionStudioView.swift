@@ -263,6 +263,10 @@ struct CompanionStudioView: View {
                 TextField("Species", text: detail(\.speciesTitle))
                     .multilineTextAlignment(.trailing)
             }
+            LabeledContent("Is a") {
+                TextField("e.g. snake plant", text: detail(\.subject))
+                    .multilineTextAlignment(.trailing)
+            }
             TextField("Motto", text: detail(\.motto), axis: .vertical)
                 .lineLimit(1...3)
             VStack(alignment: .leading, spacing: 4) {
@@ -281,7 +285,7 @@ struct CompanionStudioView: View {
         } header: {
             Text("Details")
         } footer: {
-            Text("The look is used to draw every mood. Redraw the artwork after changing it.")
+            Text("\u{201C}Is a\u{201D} and the look are used to draw every mood. If the drawing shows the wrong thing, correct them and redraw.")
         }
     }
 
@@ -299,6 +303,7 @@ struct CompanionStudioView: View {
         creationTask = Task {
             let designed = await designer.generateCharacter(from: promptText)
             guard !Task.isCancelled else { return }
+            notice = designer.fallbackNote
             withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
                 character = designed
                 // The previous artwork belongs to a different character.
@@ -320,7 +325,7 @@ struct CompanionStudioView: View {
             notice = "Image Playground isn't available on this device, so your companion can't be drawn."
             return
         }
-        notice = nil
+        notice = designer.fallbackNote
         draftPoses = [:]
         do {
             let result = try await artist.drawArtwork(for: character) { mood, image in
@@ -334,7 +339,7 @@ struct CompanionStudioView: View {
                 artworkChanged = true
                 previewMood = .energetic
             }
-            notice = Self.notice(for: result)
+            notice = Self.notice(for: result) ?? designer.fallbackNote
         } catch {
             notice = CharacterArtworkService.message(for: error)
         }

@@ -4,89 +4,64 @@ import SwiftData
 
 struct HabitEntry: TimelineEntry {
     let date: Date
-    let habitName: String
-    let habitDescription: String?
-    let isLoggedToday: Bool
-    let currentStreak: Int
-    let isScheduledToday: Bool
-    let currentCount: Int
-    let targetCount: Int
+    /// Today's habits: still to do first, then done, then the ones not scheduled today.
+    let habits: [HabitSnapshot]
+
+    var dueToday: [HabitSnapshot] { habits.filter(\.isScheduledToday) }
+    var doneCount: Int { dueToday.filter(\.isDone).count }
+    var progress: Double { dueToday.isEmpty ? 0 : Double(doneCount) / Double(dueToday.count) }
+    var nextUp: HabitSnapshot? { dueToday.first { !$0.isDone } }
 }
 
 struct HabitProvider: TimelineProvider {
     func placeholder(in context: Context) -> HabitEntry {
-        HabitEntry(date: Date(), habitName: "Drink water", habitDescription: nil, isLoggedToday: true, currentStreak: 4, isScheduledToday: true, currentCount: 1, targetCount: 1)
+        .sample
     }
 
     func getSnapshot(in context: Context, completion: @escaping (HabitEntry) -> Void) {
-        completion(placeholder(in: context))
+        let entry = currentEntry()
+        completion(context.isPreview && entry.habits.isEmpty ? .sample : entry)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<HabitEntry>) -> Void) {
+        // The app reloads the widget whenever a habit changes; otherwise refresh when a new day starts.
+        let calendar = Calendar.current
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
+        completion(Timeline(entries: [currentEntry()], policy: .after(midnight)))
+    }
+
+    private func currentEntry() -> HabitEntry {
         let modelContext = ModelContext(SharedModelContainer.container)
         let descriptor = FetchDescriptor<Habit>(sortBy: [SortDescriptor(\.createdAt)])
         let habits = (try? modelContext.fetch(descriptor)) ?? []
+        let today = Date()
 
-        guard !habits.isEmpty else {
-            let entry = HabitEntry(date: Date(), habitName: "No habits yet", habitDescription: nil, isLoggedToday: false, currentStreak: 0, isScheduledToday: true, currentCount: 0, targetCount: 1)
-            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(3600))))
-            return
+        let snapshots = habits.enumerated().map { index, habit in
+            HabitSnapshot(
+                id: index,
+                name: habit.name,
+                unit: habit.countUnit,
+                isScheduledToday: habit.isScheduled(on: today),
+                count: habit.logsCount(on: today),
+                target: max(habit.targetCount, 1),
+                streak: habit.currentStreak,
+                week: Self.week(of: habit, endingOn: today)
+            )
         }
-
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let minutesPerHabit = 30
-
-        var entries: [HabitEntry] = []
-        for (index, habit) in habits.enumerated() {
-            let entryDate = calendar.date(byAdding: .minute, value: index * minutesPerHabit, to: Date())!
-            let isLogged = habit.isCompleted(on: today)
-            let isScheduledToday = habit.isScheduled(on: today)
-
-            entries.append(HabitEntry(
-                date: entryDate,
-                habitName: habit.name,
-                habitDescription: habit.habitDescription,
-                isLoggedToday: isLogged,
-                currentStreak: habit.currentStreak,
-                isScheduledToday: isScheduledToday,
-                currentCount: habit.logsCount(on: today),
-                targetCount: habit.targetCount
-            ))
-        }
-
-        let timeline = Timeline(entries: entries, policy: .atEnd)
-        completion(timeline)
+        return HabitEntry(date: today, habits: snapshots.sorted { $0.sortRank < $1.sortRank })
     }
-}
 
-struct HabitWidgetView: View {
-    var entry: HabitEntry
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: !entry.isScheduledToday ? "moon.zzz.fill" : (entry.isLoggedToday ? "checkmark.circle.fill" : "circle"))
-                    .foregroundStyle(!entry.isScheduledToday ? .gray : (entry.isLoggedToday ? .green : .secondary))
-                Spacer()
-                if entry.currentStreak > 0 {
-                    Text("\(entry.currentStreak)🔥")
-                        .font(.caption)
-                        .bold()
-                }
-            }
-
-            Spacer()
-
-            Text(entry.habitName)
-                .font(.headline)
-                .lineLimit(2)
-
-            Text(entry.targetCount > 1 ? "\(entry.currentCount)/\(entry.targetCount)" : (entry.isLoggedToday ? "Done today" : "Not logged yet"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    /// The last seven days, oldest first.
+    private static func week(of habit: Habit, endingOn today: Date) -> [DayStatus] {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: today)
+        let created = calendar.startOfDay(for: habit.createdAt)
+        return (0..<7).reversed().map { daysAgo in
+            let day = calendar.date(byAdding: .day, value: -daysAgo, to: start)!
+            if day < created || !habit.isScheduled(on: day) { return .off }
+            if habit.isCompleted(on: day) { return .done }
+            return daysAgo == 0 ? .pending : .missed
         }
-        .padding()
     }
 }
 
@@ -96,10 +71,27 @@ struct HabitWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: HabitProvider()) { entry in
             HabitWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("Habit Tracker")
-        .description("Cycles through your habits and shows today's status.")
-        .supportedFamilies([.systemSmall])
+        .configurationDisplayName("Today's Habits")
+        .description("Your progress today, what's next, and your streaks.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
+}
+
+#Preview("Small", as: .systemSmall) {
+    HabitWidget()
+} timeline: {
+    HabitEntry.sample
+}
+
+#Preview("Medium", as: .systemMedium) {
+    HabitWidget()
+} timeline: {
+    HabitEntry.sample
+}
+
+#Preview("Large", as: .systemLarge) {
+    HabitWidget()
+} timeline: {
+    HabitEntry.sample
 }
