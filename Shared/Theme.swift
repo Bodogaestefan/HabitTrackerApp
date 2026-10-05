@@ -23,11 +23,6 @@ enum Theme {
             endPoint: .bottom
         )
     }
-
-    static func streakGradient(for streak: Int) -> LinearGradient {
-        let colors: [Color] = streak == 0 ? [.gray.opacity(0.3), .gray.opacity(0.15)] : [mint, mintDeep]
-        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
 }
 
 extension View {

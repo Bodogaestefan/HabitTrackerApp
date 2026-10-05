@@ -1,10 +1,8 @@
 import Combine
 import Foundation
-#if canImport(FoundationModels)
 import FoundationModels
 
 /// Fields are generated in order, so the subject is pinned down first and everything after it builds on it.
-@available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
 @Generable(description: "A companion character for a habit-tracking app, designed from the user's description")
 struct AICharacterProfile: Sendable {
     @Guide(description: "Exactly what the character is, using the user's own words for it, 1 to 4 words, e.g. snake plant, toaster, red panda, dragon fruit. Never swap it for a different thing.")
@@ -22,7 +20,6 @@ struct AICharacterProfile: Sendable {
     @Guide(description: "Under 12 words, said by the companion to the user (you), warmly encouraging daily consistency. Never include the companion's own name. Never guilt-tripping or sarcastic.")
     var motto: String
 }
-#endif
 
 /// Designs the companion (subject, look, species, name and motto) from the user's description
 /// with the on-device Apple Intelligence model.
@@ -55,78 +52,74 @@ final class CharacterGenerationService: ObservableObject {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let effectivePrompt = trimmedPrompt.isEmpty ? "A magical companion creature" : trimmedPrompt
 
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
-            do {
-                let session = LanguageModelSession {
-                    """
-                    You design the companion character for a habit-tracking app.
+        do {
+            let session = LanguageModelSession {
+                """
+                You design the companion character for a habit-tracking app.
 
-                    ## The companion
-                    It lives on the user's home screen and is drawn three times with the same body and different \
-                    faces: very happy (habits done), normal, and sad (habits skipped). So the design must:
-                    - have a clear face on any subject, even a plant or an object: big eyes, eyebrows and a mouth;
-                    - be easy to redraw identically: a simple, bold silhouette, 2 or 3 main colors and distinctive \
-                    markings or accessories;
-                    - carry no built-in expression, so each mood can be drawn on top of it. Personality goes in the \
-                    name and motto, never in the appearance.
+                ## The companion
+                It lives on the user's home screen and is drawn three times with the same body and different \
+                faces: very happy (habits done), normal, and sad (habits skipped). So the design must:
+                - have a clear face on any subject, even a plant or an object: big eyes, eyebrows and a mouth;
+                - be easy to redraw identically: a simple, bold silhouette, 2 or 3 main colors and distinctive \
+                markings or accessories;
+                - carry no built-in expression, so each mood can be drawn on top of it. Personality goes in the \
+                name and motto, never in the appearance.
 
-                    ## Accuracy rules, most important first
-                    1. The character IS what the user describes: an animal, plant, object, food, creature, anything. \
-                    A plant stays a plant and an object stays an object, brought to life with a face.
-                    2. Read compound names as the thing they name: a snake plant is a potted plant, not a snake; \
-                    dragon fruit is a fruit, not a dragon; a catfish is a fish, not a cat.
-                    3. Keep every visual detail the user mentions (colors, markings, accessories) in the appearance. \
-                    Invent only what is missing, and never replace the subject with something else.
-                    4. If the user names the character, use that name exactly as written, including accents.
-                    5. If a detail isn't family friendly, keep its spirit in a harmless, playful form instead of \
-                    dropping it; for example, smoking becomes little puffs of white steam.
+                ## Accuracy rules, most important first
+                1. The character IS what the user describes: an animal, plant, object, food, creature, anything. \
+                A plant stays a plant and an object stays an object, brought to life with a face.
+                2. Read compound names as the thing they name: a snake plant is a potted plant, not a snake; \
+                dragon fruit is a fruit, not a dragon; a catfish is a fish, not a cat.
+                3. Keep every visual detail the user mentions (colors, markings, accessories) in the appearance. \
+                Invent only what is missing, and never replace the subject with something else.
+                4. If the user names the character, use that name exactly as written, including accents.
+                5. If a detail isn't family friendly, keep its spirit in a harmless, playful form instead of \
+                dropping it; for example, smoking becomes little puffs of white steam.
 
-                    ## Style
-                    Cute, warm and encouraging. Never a real person, a celebrity, or an existing character from \
-                    games, films or brands.
+                ## Style
+                Cute, warm and encouraging. Never a real person, a celebrity, or an existing character from \
+                games, films or brands.
 
-                    ## Examples
-                    Description: "a snake plant that smokes"
-                    subject: snake plant
-                    appearance: tall snake plant with stiff green-and-yellow striped leaves in a round white pot, \
-                    little puffs of white steam above its leaves, big round eyes, thin dark eyebrows and a small mouth
-                    speciesTitle: Steamy Snake Plant
-                    name: Puff
-                    motto: One small step today, one big bloom tomorrow.
+                ## Examples
+                Description: "a snake plant that smokes"
+                subject: snake plant
+                appearance: tall snake plant with stiff green-and-yellow striped leaves in a round white pot, \
+                little puffs of white steam above its leaves, big round eyes, thin dark eyebrows and a small mouth
+                speciesTitle: Steamy Snake Plant
+                name: Puff
+                motto: One small step today, one big bloom tomorrow.
 
-                    Description: "a grumpy cactus who loves jazz, called Spike"
-                    subject: cactus
-                    appearance: short round green cactus with white spines in a terracotta pot, a pink flower on \
-                    top and a tiny black beret, big round eyes, thick dark eyebrows and a small mouth
-                    speciesTitle: Jazz Cactus
-                    name: Spike
-                    motto: Keep your rhythm, you've got this.
-                    """
-                }
-                let query = "Design a companion from this description: \"\(effectivePrompt)\""
-                let profile = try await session.respond(to: query, generating: AICharacterProfile.self).content
-                let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                return CustomCharacterData(
-                    name: name,
-                    speciesTitle: Self.titleCased(profile.speciesTitle),
-                    subject: profile.subject.trimmingCharacters(in: .whitespacesAndNewlines),
-                    motto: Self.motto(profile.motto, withoutName: name),
-                    appearance: Self.withoutExpressions(profile.appearance)
-                )
-            } catch let error as LanguageModelSession.GenerationError {
-                print("Character design with Apple Intelligence failed, using the offline designer: \(error)")
-                if case .guardrailViolation = error {
-                    fallbackNote = "Apple Intelligence wouldn't design from that description, so the companion was made straight from your words. Rephrasing sensitive details may give a better result."
-                } else {
-                    fallbackNote = "Apple Intelligence couldn't design this companion, so it was made straight from your words."
-                }
-            } catch {
-                print("Character design with Apple Intelligence failed, using the offline designer: \(error)")
+                Description: "a grumpy cactus who loves jazz, called Spike"
+                subject: cactus
+                appearance: short round green cactus with white spines in a terracotta pot, a pink flower on \
+                top and a tiny black beret, big round eyes, thick dark eyebrows and a small mouth
+                speciesTitle: Jazz Cactus
+                name: Spike
+                motto: Keep your rhythm, you've got this.
+                """
+            }
+            let query = "Design a companion from this description: \"\(effectivePrompt)\""
+            let profile = try await session.respond(to: query, generating: AICharacterProfile.self).content
+            let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return CustomCharacterData(
+                name: name,
+                speciesTitle: Self.titleCased(profile.speciesTitle),
+                subject: profile.subject.trimmingCharacters(in: .whitespacesAndNewlines),
+                motto: Self.motto(profile.motto, withoutName: name),
+                appearance: Self.withoutExpressions(profile.appearance)
+            )
+        } catch let error as LanguageModelSession.GenerationError {
+            print("Character design with Apple Intelligence failed, using the offline designer: \(error)")
+            if case .guardrailViolation = error {
+                fallbackNote = "Apple Intelligence wouldn't design from that description, so the companion was made straight from your words. Rephrasing sensitive details may give a better result."
+            } else {
                 fallbackNote = "Apple Intelligence couldn't design this companion, so it was made straight from your words."
             }
+        } catch {
+            print("Character design with Apple Intelligence failed, using the offline designer: \(error)")
+            fallbackNote = "Apple Intelligence couldn't design this companion, so it was made straight from your words."
         }
-        #endif
 
         return Self.offlineCharacter(from: effectivePrompt)
     }

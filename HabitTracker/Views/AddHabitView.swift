@@ -138,8 +138,16 @@ struct AddHabitView: View {
             modelContext.insert(habit)
         }
 
-        NotificationManager.schedule(for: habit)
         WidgetRefresher.reloadAll(after: modelContext)
+        if reminderEnabled {
+            // Ask at the moment it's needed, so the request makes sense to the user.
+            Task {
+                await NotificationManager.requestAuthorization()
+                NotificationManager.schedule(for: habit)
+            }
+        } else {
+            NotificationManager.schedule(for: habit)
+        }
         dismiss()
     }
 }

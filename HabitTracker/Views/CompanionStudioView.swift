@@ -21,6 +21,8 @@ struct CompanionStudioView: View {
     @State private var creationTask: Task<Void, Never>?
     @State private var previewMood: CompanionMood = .energetic
     @State private var confirmingRemoval = false
+    @State private var showingPaywall = false
+    @StateObject private var store = StoreService.shared
 
     private let hasSavedCompanion: Bool
 
@@ -82,6 +84,7 @@ struct CompanionStudioView: View {
                 Text("Its artwork will be deleted. You can create a new companion any time.")
             }
             .tint(Theme.accent)
+            .sheet(isPresented: $showingPaywall) { PaywallView() }
             .onDisappear { creationTask?.cancel() }
         }
     }
@@ -229,7 +232,7 @@ struct CompanionStudioView: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 0))
 
             Button(action: createCompanion) {
-                Label(character == nil ? "Create Companion" : "Create New Companion", systemImage: "wand.and.stars")
+                Label(character == nil ? "Create Companion" : "Create New Companion", systemImage: needsProForChanges ? "crown.fill" : "wand.and.stars")
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -279,7 +282,7 @@ struct CompanionStudioView: View {
             Button {
                 redrawArtwork()
             } label: {
-                Label("Redraw Artwork", systemImage: "paintbrush.pointed")
+                Label("Redraw Artwork", systemImage: needsProForChanges ? "crown.fill" : "paintbrush.pointed")
             }
             .disabled(isBusy || !supportsImagePlayground)
         } header: {
@@ -298,7 +301,16 @@ struct CompanionStudioView: View {
 
     // MARK: - Actions
 
+    /// Creating your first companion is free; recreating or redrawing a saved one is part of Pro.
+    private var needsProForChanges: Bool {
+        hasSavedCompanion && !store.isPro
+    }
+
     private func createCompanion() {
+        guard !needsProForChanges else {
+            showingPaywall = true
+            return
+        }
         creationTask?.cancel()
         creationTask = Task {
             let designed = await designer.generateCharacter(from: promptText)
@@ -315,6 +327,10 @@ struct CompanionStudioView: View {
     }
 
     private func redrawArtwork() {
+        guard !needsProForChanges else {
+            showingPaywall = true
+            return
+        }
         creationTask?.cancel()
         creationTask = Task { await drawArtwork() }
     }

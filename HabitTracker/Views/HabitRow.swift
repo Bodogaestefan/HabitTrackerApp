@@ -17,17 +17,7 @@ struct HabitRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .stroke(Color.gray.opacity(0.15), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: min(CGFloat(habit.currentStreak) / 30, 1))
-                    .stroke(Theme.streakGradient(for: habit.currentStreak), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text("\(habit.currentStreak)")
-                    .font(.system(.callout, design: .rounded, weight: .bold))
-            }
-            .frame(width: 44, height: 44)
+            StreakBadge(streak: habit.currentStreak)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(habit.name)
@@ -43,7 +33,7 @@ struct HabitRow: View {
             Spacer()
 
             if habit.habitType == .binary {
-                Button(action: logToday) {
+                Button(action: toggleToday) {
                     Image(systemName: isScheduledToday ? (isLoggedToday ? "checkmark.circle.fill" : "circle") : "moon.zzz.fill")
                         .font(.title)
                         .foregroundStyle(isScheduledToday ? (isLoggedToday ? Theme.mint : .gray.opacity(0.3)) : .gray.opacity(0.25))
@@ -51,7 +41,8 @@ struct HabitRow: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isScheduledToday)
-                .sensoryFeedback(.success, trigger: isLoggedToday)
+                .sensoryFeedback(trigger: isLoggedToday) { _, done in done ? .success : .impact(weight: .light) }
+                .accessibilityLabel(isLoggedToday ? "Mark \(habit.name) as not done" : "Mark \(habit.name) as done")
             } else {
                 CounterControl(habit: habit)
             }
@@ -61,9 +52,17 @@ struct HabitRow: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: habit.currentStreak)
     }
 
-    private func logToday() {
-        guard isScheduledToday, !isLoggedToday else { return }
+    /// Checks the habit off for today, or un-checks it if it's already done.
+    private func toggleToday() {
+        guard isScheduledToday else { return }
         let today = Calendar.current.startOfDay(for: Date())
+        if isLoggedToday {
+            for log in habit.logs where Calendar.current.isDate(log.completedOn, inSameDayAs: today) {
+                modelContext.delete(log)
+            }
+            WidgetRefresher.reloadAll(after: modelContext)
+            return
+        }
         let log = HabitLog(completedOn: today)
         log.habit = habit
         modelContext.insert(log)
@@ -75,5 +74,25 @@ struct HabitRow: View {
             withAnimation { justLogged = false }
         }
         WidgetRefresher.reloadAll(after: modelContext)
+    }
+}
+
+/// The current streak as a compact flame badge.
+private struct StreakBadge: View {
+    let streak: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(streak > 0 ? Color.orange : Color.secondary.opacity(0.4))
+            Text("\(streak)")
+                .font(.system(.callout, design: .rounded, weight: .bold))
+                .contentTransition(.numericText())
+        }
+        .frame(width: 44, height: 44)
+        .background((streak > 0 ? Color.orange : Color.secondary).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(streak) day streak")
     }
 }

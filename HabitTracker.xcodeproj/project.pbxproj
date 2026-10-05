@@ -7,9 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		CB6DA6F7306D35A3004D4CF2 /* Shared/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */; };
-		CB08DB8B306F86B400DC0749 /* ReadMe.txt in Resources */ = {isa = PBXBuildFile; fileRef = CB08DB8A306F86AB00DC0749 /* ReadMe.txt */; };
-		CB08DB8C306F86B400DC0749 /* ReadMe.txt in Resources */ = {isa = PBXBuildFile; fileRef = CB08DB8A306F86AB00DC0749 /* ReadMe.txt */; };
 		CB3C09C6306D1D9E00CC80F7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */; };
 		CB3C09C8306D1D9E00CC80F7 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */; };
 		CB3C09D9306D1D9F00CC80F7 /* HabitWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -17,6 +14,7 @@
 		CB3C09E5306D1F6B00CC80F7 /* Shared/SharedModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3C09E0306D1E3D00CC80F7 /* Shared/SharedModelContainer.swift */; };
 		CB3DC4BC306F9DBE0040B69E /* CustomCharacterManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3DC4BB306F9DBE0040B69E /* CustomCharacterManager.swift */; };
 		CB6DA6F6306D35A3004D4CF2 /* Shared/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */; };
+		CB6DA6F7306D35A3004D4CF2 /* Shared/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6DA6F5306D35A3004D4CF2 /* Shared/Theme.swift */; };
 		CB9C5CFF306E386C003083AB /* Shared/CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */; };
 		CB9C5D00306E386C003083AB /* Shared/CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */; };
 		CB9C5D03306E3885003083AB /* Shared/CompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */; };
@@ -46,7 +44,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		CB08DB8A306F86AB00DC0749 /* ReadMe.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ReadMe.txt; sourceTree = "<group>"; };
 		CB3C09C3306D1D9E00CC80F7 /* HabitWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HabitWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB3C09C5306D1D9E00CC80F7 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		CB3C09C7306D1D9E00CC80F7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -125,7 +122,6 @@
 		CBF234DA306D14E800B2D881 = {
 			isa = PBXGroup;
 			children = (
-				CB08DB8A306F86AB00DC0749 /* ReadMe.txt */,
 				CB9C5D01306E387F003083AB /* Shared/CompanionView.swift */,
 				CBC0A1E0306FA00000000001 /* Shared/CompanionMotion.swift */,
 				CB9C5CFE306E386C003083AB /* Shared/CompanionEngine.swift */,
@@ -234,13 +230,11 @@
 		CB3C09C1306D1D9E00CC80F7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				CB08DB8C306F86B400DC0749 /* ReadMe.txt in Resources */,
 			);
 		};
 		CBF234E1306D14E800B2D881 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				CB08DB8B306F86B400DC0749 /* ReadMe.txt in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
@@ -289,7 +283,7 @@
 				INFOPLIST_FILE = HabitWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HabitWidget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -306,7 +300,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -323,7 +317,7 @@
 				INFOPLIST_FILE = HabitWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HabitWidget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -340,7 +334,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -485,24 +479,22 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 2.6;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -530,24 +522,22 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bodo.HabitTracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
-				XROS_DEPLOYMENT_TARGET = 2.6;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};

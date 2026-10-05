@@ -33,9 +33,7 @@ struct HabitDetailView: View {
         }
         .padding()
         .navigationTitle("Habit")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(destination: HabitStatsView(habit: habit)) {

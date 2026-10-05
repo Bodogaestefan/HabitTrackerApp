@@ -5,10 +5,14 @@ import SwiftData
 struct HabitTrackerApp: App {
     var sharedModelContainer: ModelContainer = SharedModelContainer.container
 
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .onAppear { NotificationManager.requestAuthorizationIfNeeded() }
+                .fullScreenCover(isPresented: Binding(get: { !hasCompletedOnboarding }, set: { _ in })) {
+                    OnboardingView { hasCompletedOnboarding = true }
+                }
         }
         .modelContainer(sharedModelContainer)
     }

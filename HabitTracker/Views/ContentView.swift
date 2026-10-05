@@ -5,6 +5,8 @@ struct ContentView: View {
     @Query(sort: \Habit.createdAt) private var habits: [Habit]
     @State private var showingCompanionStudio = false
     @State private var showingAddHabit = false
+    @State private var showingPaywall = false
+    @StateObject private var store = StoreService.shared
 
     private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
     private var totalLogs: Int { habits.reduce(0) { $0 + $1.logs.count } }
@@ -39,14 +41,24 @@ struct ContentView: View {
             .scrollContentBackground(.hidden)
             .navigationDestination(for: Habit.self) { HabitDetailView(habit: $0) }
             .toolbar {
+                if !store.isPro {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showingPaywall = true } label: {
+                            Label("Upgrade to Pro", systemImage: "crown.fill")
+                        }
+                        .tint(Theme.accent)
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingAddHabit = true } label: {
+                    Button(action: addHabit) {
                         Label("Add Habit", systemImage: "plus")
                     }
                 }
             }
             .sheet(isPresented: $showingAddHabit) { AddHabitView() }
             .sheet(isPresented: $showingCompanionStudio) { CompanionStudioView() }
+            .sheet(isPresented: $showingPaywall) { PaywallView() }
+            .task { await NotificationManager.rescheduleAll(habits) }
             .overlay {
                 if habits.isEmpty {
                     ContentUnavailableView(
@@ -56,6 +68,15 @@ struct ContentView: View {
                     )
                 }
             }
+        }
+    }
+
+    /// The free version tracks up to `AppInfo.freeHabitLimit` habits; beyond that, offer Pro.
+    private func addHabit() {
+        if store.isPro || habits.count < AppInfo.freeHabitLimit {
+            showingAddHabit = true
+        } else {
+            showingPaywall = true
         }
     }
 }
