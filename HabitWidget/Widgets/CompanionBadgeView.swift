@@ -14,7 +14,8 @@ struct CompanionBadgeView: View {
 
     private var customImage: UIImage? {
         guard species == .custom else { return nil }
-        return CustomAvatarStore.loadAvatarImage()
+        // Three pixels per point covers every device scale.
+        return CustomAvatarStore.loadAvatarThumbnail(for: mood, maxPixelSize: Int(size * 3))
     }
 
     var body: some View {
@@ -25,7 +26,13 @@ struct CompanionBadgeView: View {
                     .opacity(0.18)
                     .frame(width: size * 1.0, height: size * 1.0)
 
-                if let avatar = customImage {
+                if let avatar = customImage, CustomAvatarStore.isCutout {
+                    Image(uiImage: avatar)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: size, height: size)
+                        .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+                } else if let avatar = customImage {
                     Image(uiImage: avatar)
                         .resizable()
                         .scaledToFill()

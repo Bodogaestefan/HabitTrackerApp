@@ -17,6 +17,8 @@ struct CompanionView: View {
     var name: String = ""
     var colorScheme: CompanionColorScheme = .classic
     var size: CGFloat = 72
+    /// Total habit logs; a rise makes the companion hop, a drop makes it droop.
+    var activityCount: Int = 0
 
     @AppStorage("customCompanionAvatarTimestamp", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
     private var avatarTimestamp: Double = 0
@@ -26,6 +28,9 @@ struct CompanionView: View {
     @State private var isBreathing = false
     @State private var sway: Double = 0
     @State private var sparklePhase = false
+    /// The mood whose artwork is on screen. It trails `mood` slightly so the new face
+    /// appears mid-reaction instead of popping in.
+    @State private var artworkMood: CompanionMood?
 
     private var moodGradient: LinearGradient {
         colorScheme.gradient(for: mood)
@@ -38,7 +43,7 @@ struct CompanionView: View {
     private var customImage: UIImage? {
         guard species == .custom else { return nil }
         _ = avatarTimestamp // ensure dependency tracking
-        return CustomAvatarStore.loadAvatarImage()
+        return CustomAvatarStore.loadAvatarImage(for: artworkMood ?? mood)
     }
 
     private var customMotto: String? {
@@ -113,46 +118,51 @@ struct CompanionView: View {
                     .blur(radius: 14)
 
                 // Ground shadow for a sense of weight/depth
+                let avatar = customImage
+                let isCutout = avatar != nil && CustomAvatarStore.isCutout
                 Ellipse()
                     .fill(Color.black.opacity(0.18))
-                    .frame(width: size * 0.9, height: size * 0.18)
+                    .frame(width: size * (isCutout ? 1.1 : 0.9), height: size * 0.18)
                     .blur(radius: 3)
-                    .offset(y: size * 0.62)
+                    .offset(y: size * (isCutout ? 0.94 : 0.62))
                     .scaleEffect(x: isBreathing ? 0.92 : 1.0)
 
                 // The character itself
-                ZStack {
-                    if let avatar = customImage {
-                        Image(uiImage: avatar)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: size * 2.20, height: size * 2.20)
-                            .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
-                            .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                Group {
+                    if let avatar {
+                        LivingCompanionImage(
+                            image: avatar,
+                            mood: artworkMood ?? mood,
+                            isCutout: isCutout,
+                            size: CGSize(width: size * 2.1, height: size * 1.95)
+                        )
                     } else {
-                        Image(systemName: species.symbolName)
-                            .font(.system(size: size))
-                            .foregroundStyle(.black.opacity(0.18))
-                            .blur(radius: 6)
-                            .offset(y: 4)
+                        ZStack {
+                            Image(systemName: species.symbolName)
+                                .font(.system(size: size))
+                                .foregroundStyle(.black.opacity(0.18))
+                                .blur(radius: 6)
+                                .offset(y: 4)
 
-                        Image(systemName: species.symbolName)
-                            .font(.system(size: size))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(moodGradient)
+                            Image(systemName: species.symbolName)
+                                .font(.system(size: size))
+                                .symbolRenderingMode(.hierarchical)
+                                .foregroundStyle(moodGradient)
 
-                        Image(systemName: species.symbolName)
-                            .font(.system(size: size))
-                            .foregroundStyle(
-                                LinearGradient(colors: [.white.opacity(0.55), .clear, .clear], startPoint: .topLeading, endPoint: .center)
-                            )
-                            .blendMode(.overlay)
+                            Image(systemName: species.symbolName)
+                                .font(.system(size: size))
+                                .foregroundStyle(
+                                    LinearGradient(colors: [.white.opacity(0.55), .clear, .clear], startPoint: .topLeading, endPoint: .center)
+                                )
+                                .blendMode(.overlay)
+                        }
+                        .scaleEffect(isBreathing ? 1.045 : 1.0)
+                        .rotationEffect(.degrees(sway))
                     }
                 }
-                .scaleEffect(isBreathing ? 1.045 : 1.0)
-                .rotationEffect(.degrees(sway))
                 .opacity(mood == .lazy ? 0.95 : 1.0)
                 .modifier(colorScheme.hasHolographicFlourish ? AnyViewModifier(HolographicOverlay()) : AnyViewModifier(EmptyModifier()))
+                .modifier(CompanionReactions(mood: mood, activityCount: activityCount, size: size))
                 if colorScheme.hasEmberFlourish { EmberLayer(size: size) }
                 if colorScheme.hasFrostFlourish { FrostLayer(size: size) }
 
@@ -182,6 +192,21 @@ struct CompanionView: View {
             }
         }
         .onAppear { startIdleMotion() }
+        .task(id: mood) {
+            guard let shown = artworkMood, shown != mood else {
+                artworkMood = mood
+                return
+            }
+            // Swap faces once the hop / droop reaction is under way.
+            guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
+            artworkMood = mood
+        }
+        .task(id: mood) {
+            guard mood == .energetic else { return }
+            while (try? await Task.sleep(for: .seconds(1.8))) != nil {
+                withAnimation(.easeOut(duration: 0.6)) { sparklePhase.toggle() }
+            }
+        }
     }
 
     private func startIdleMotion() {
@@ -192,12 +217,6 @@ struct CompanionView: View {
         let swayAmount: Double = mood == .energetic ? 6 : 2.5
         withAnimation(.easeInOut(duration: mood == .lazy ? 3.2 : 1.8).repeatForever(autoreverses: true)) {
             sway = swayAmount
-        }
-
-        if mood == .energetic {
-            Timer.scheduledTimer(withTimeInterval: 1.8, repeats: true) { _ in
-                withAnimation(.easeOut(duration: 0.6)) { sparklePhase.toggle() }
-            }
         }
     }
 }

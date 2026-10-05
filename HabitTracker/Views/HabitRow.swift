@@ -75,6 +75,6 @@ struct HabitRow: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             withAnimation { justLogged = false }
         }
-        WidgetRefresher.reloadAll()
+        WidgetRefresher.reloadAll(after: modelContext)
     }
 }

@@ -56,7 +56,7 @@ struct CounterControl: View {
         modelContext.insert(log)
         CompanionProgress.recordCompletion()
         bounceTrigger.toggle()
-        WidgetRefresher.reloadAll()
+        WidgetRefresher.reloadAll(after: modelContext)
     }
 
     private func setCount(to newValue: Int) {
@@ -77,6 +77,6 @@ struct CounterControl: View {
             CompanionProgress.recordCompletion(by: added)
         }
         bounceTrigger.toggle()
-        WidgetRefresher.reloadAll()
+        WidgetRefresher.reloadAll(after: modelContext)
     }
 }

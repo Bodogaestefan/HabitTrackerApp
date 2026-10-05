@@ -93,7 +93,7 @@ struct CompanionSettingsView: View {
                             if let avatar = customAvatarImage {
                                 Image(uiImage: avatar)
                                     .resizable()
-                                    .scaledToFill()
+                                    .aspectRatio(contentMode: CustomAvatarStore.isCutout ? .fit : .fill)
                                     .frame(width: 40, height: 40)
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(

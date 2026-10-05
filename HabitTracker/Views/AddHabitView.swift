@@ -139,7 +139,7 @@ struct AddHabitView: View {
         }
 
         NotificationManager.schedule(for: habit)
-        WidgetRefresher.reloadAll()
+        WidgetRefresher.reloadAll(after: modelContext)
         dismiss()
     }
 }

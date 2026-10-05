@@ -1,11 +1,10 @@
 import SwiftUI
 import UIKit
-#if canImport(ImagePlayground)
 import ImagePlayground
-#endif
 
 struct CharacterCreationView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.supportsImagePlayground) private var supportsImagePlayground
     @AppStorage("companionSpecies", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
     private var speciesRaw: String = CompanionSpecies.cat.rawValue
     @AppStorage("companionName", store: UserDefaults(suiteName: SharedModelContainer.appGroupID))
@@ -14,21 +13,19 @@ struct CharacterCreationView: View {
     private var activeColorSchemeRaw: String = CompanionColorScheme.classic.rawValue
 
     @StateObject private var generator = CharacterGenerationService.shared
+    @StateObject private var artist = CharacterArtworkService.shared
 
     @State private var promptText: String = ""
     @State private var generatedCharacter: CustomCharacterData = CustomCharacterManager.shared.loadCustomCharacter()
-    @State private var customAvatarImage: UIImage? = CustomCharacterManager.shared.loadCustomImage()
+    @State private var artwork: CompanionArtwork? = CustomCharacterManager.shared.loadArtwork()
+    /// Poses shown as they're drawn, before the cut-out step finishes.
+    @State private var draftPoses: [CompanionMood: UIImage] = [:]
+    @State private var artworkChanged = false
+    @State private var artworkError: String?
+    @State private var creationTask: Task<Void, Never>?
     @State private var previewMood: CompanionMood = .energetic
-    @State private var showingImagePlayground: Bool = false
-    @State private var isBreathing: Bool = false
 
-    private var effectiveConcept: String {
-        let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            return trimmed
-        }
-        return "\(generatedCharacter.speciesTitle), cute 3D character companion"
-    }
+    private var isBusy: Bool { generator.isGenerating || artist.isWorking }
 
     var body: some View {
         NavigationStack {
@@ -40,8 +37,8 @@ struct CharacterCreationView: View {
                     // Prompt Input Card
                     promptInputSection
 
-                    // Full Image Hero Preview Card
-                    fullImagePreviewSection
+                    // Animated Mood Artwork Preview
+                    artworkPreviewSection
 
                     // Customization Form
                     customizationSection
@@ -67,8 +64,10 @@ struct CharacterCreationView: View {
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .shadow(color: Theme.mint.opacity(0.3), radius: 8, y: 4)
+                        .opacity(isBusy ? 0.5 : 1)
                     }
                     .buttonStyle(.plain)
+                    .disabled(isBusy)
                     .padding(.horizontal)
                     .padding(.bottom, 24)
                 }
@@ -86,26 +85,10 @@ struct CharacterCreationView: View {
                         saveAndAdoptCharacter()
                     }
                     .fontWeight(.semibold)
+                    .disabled(isBusy)
                 }
             }
-            .onAppear {
-                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                    isBreathing = true
-                }
-            }
-            #if canImport(ImagePlayground)
-            .modifier(ImagePlaygroundModifier(
-                isPresented: $showingImagePlayground,
-                concept: effectiveConcept,
-                onCompletion: { url in
-                    if let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
-                            self.customAvatarImage = image
-                        }
-                    }
-                }
-            ))
-            #endif
+            .onDisappear { creationTask?.cancel() }
         }
     }
 
@@ -141,7 +124,7 @@ struct CharacterCreationView: View {
                         .clipShape(Capsule())
                 }
 
-                Text("Enter any prompt to generate a full 3D character with Image Playground, inspiring motto, and colors.")
+                Text("Describe a companion and Apple Intelligence designs it, then draws it very happy, normal and sad so it can react to your habits.")
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -225,21 +208,19 @@ struct CharacterCreationView: View {
                 }
             }
 
-            // Generate Character & Launch Image Playground Button
+            // Design the character, then draw all three mood poses
             Button {
-                Task {
-                    await generateCharacterAndOpenPlayground()
-                }
+                createCompanion()
             } label: {
                 HStack(spacing: 8) {
-                    if generator.isGenerating {
+                    if isBusy {
                         ProgressView()
                             .tint(.white)
-                        Text("Creating with Apple Intelligence...")
+                        Text(progressLabel)
                             .fontWeight(.semibold)
                     } else {
                         Image(systemName: "wand.and.stars")
-                        Text(customAvatarImage == nil ? "Generate Character with Apple Intelligence" : "Re-generate Character & Artwork")
+                        Text(artwork == nil ? "Create Companion with Apple Intelligence" : "Re-create Companion")
                             .fontWeight(.semibold)
                     }
                 }
@@ -256,7 +237,7 @@ struct CharacterCreationView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .shadow(color: Color.purple.opacity(0.35), radius: 6, y: 3)
             }
-            .disabled(generator.isGenerating)
+            .disabled(isBusy)
             .buttonStyle(.plain)
         }
         .padding(16)
@@ -267,30 +248,36 @@ struct CharacterCreationView: View {
         .padding(.horizontal)
     }
 
-    // MARK: - Full Image Hero Preview Section
-    private var fullImagePreviewSection: some View {
+    private var progressLabel: String {
+        switch artist.step {
+        case .drawing(let mood, let attempt):
+            let number = (CharacterArtworkService.drawingOrder.firstIndex(of: mood) ?? 0) + 1
+            let pose = "\(mood.poseName.lowercased()) pose (\(number)/\(CharacterArtworkService.drawingOrder.count))"
+            return attempt == 1 ? "Drawing \(pose)..." : "Redrawing \(pose), try \(attempt)..."
+        case .checking(let mood):
+            return "Checking the \(mood.poseName.lowercased()) pose..."
+        case .bringingToLife:
+            return "Bringing it to life..."
+        case .idle:
+            return "Designing your companion..."
+        }
+    }
+
+    // MARK: - Artwork Preview Section
+    private var artworkPreviewSection: some View {
         VStack(spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Generated Character Image")
+                    Text("Companion Artwork")
                         .font(.system(.headline, design: .rounded))
                     Text(generatedCharacter.speciesTitle)
                         .font(.system(.caption, design: .rounded, weight: .semibold))
                         .foregroundStyle(generatedCharacter.colorScheme.swatch)
                 }
                 Spacer()
-
-                // Mood Switcher for Preview
-                Picker("Preview Mood", selection: $previewMood) {
-                    Text("⚡️ Active").tag(CompanionMood.energetic)
-                    Text("🌿 Content").tag(CompanionMood.content)
-                    Text("💤 Lazy").tag(CompanionMood.lazy)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
             }
 
-            // Central Hero Artwork Card
+            // Central animated hero card
             ZStack {
                 // Background Ambient Aura
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -299,56 +286,8 @@ struct CharacterCreationView: View {
                     .blur(radius: 20)
 
                 VStack(spacing: 14) {
-                    if let image = customAvatarImage {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 160, height: 160)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            
-                            
-                            .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
-                            .scaleEffect(isBreathing ? 1.03 : 0.98)
-                    } else {
-                        Button {
-                            showingImagePlayground = true
-                        } label: {
-                            VStack(spacing: 10) {
-                                ZStack {
-                                    Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Color.pink.opacity(0.3), Color.purple.opacity(0.3), Theme.mint.opacity(0.3)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 70, height: 70)
-
-                                    Image(systemName: "paintpalette.fill")
-                                        .font(.system(size: 28))
-                                        .foregroundStyle(Color.pink)
-                                }
-
-                                Text("Create 3D Artwork in Image Playground")
-                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                                    .foregroundStyle(.primary)
-
-                                Text("Tap to generate full character art")
-                                    .font(.system(.caption, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(width: 180, height: 160)
-                            .background(
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .strokeBorder(
-                                        style: StrokeStyle(lineWidth: 2, dash: [6, 4])
-                                    )
-                                    .foregroundStyle(Color.purple.opacity(0.4))
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    previewStage
+                        .frame(height: 190)
 
                     VStack(spacing: 4) {
                         Text(generatedCharacter.name.isEmpty ? "Nova" : generatedCharacter.name)
@@ -370,31 +309,41 @@ struct CharacterCreationView: View {
                 )
             }
 
-            // Image Playground Action Buttons
-            HStack(spacing: 10) {
-                Button {
-                    showingImagePlayground = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "paintpalette.fill")
-                            .foregroundStyle(Color.pink)
-                        Text(customAvatarImage == nil ? "Open Image Playground" : "Edit in Image Playground")
-                            .font(.system(.subheadline, design: .rounded, weight: .medium))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.pink.opacity(0.12))
-                    )
-                    .foregroundStyle(.primary)
-                }
-                .buttonStyle(.plain)
+            poseStrip
 
-                if customAvatarImage != nil {
+            if let artworkError {
+                Text(artworkError)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
+
+            if artwork != nil {
+                HStack(spacing: 10) {
+                    Button {
+                        redrawArtwork()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "paintbrush.pointed.fill")
+                                .foregroundStyle(Color.pink)
+                            Text("Redraw Artwork")
+                                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.pink.opacity(0.12))
+                        )
+                        .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isBusy || !supportsImagePlayground)
+
                     Button {
                         withAnimation {
-                            customAvatarImage = nil
+                            artwork = nil
+                            artworkChanged = true
                         }
                     } label: {
                         Image(systemName: "trash")
@@ -406,6 +355,7 @@ struct CharacterCreationView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .disabled(isBusy)
                 }
             }
         }
@@ -415,6 +365,115 @@ struct CharacterCreationView: View {
                 .fill(Color(uiColor: .secondarySystemGroupedBackground))
         )
         .padding(.horizontal)
+    }
+
+    @ViewBuilder
+    private var previewStage: some View {
+        if let image = poseImage(for: previewMood) ?? poseImage(for: .content) {
+            LivingCompanionImage(
+                image: image,
+                mood: previewMood,
+                isCutout: !artist.isWorking && artwork?.isCutout == true,
+                size: CGSize(width: 180, height: 170)
+            )
+            .modifier(CompanionReactions(mood: previewMood, activityCount: 0, size: 80))
+        } else if artist.isWorking {
+            VStack(spacing: 12) {
+                ProgressView()
+                Text(progressLabel)
+                    .font(.system(.subheadline, design: .rounded, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Button {
+                redrawArtwork()
+            } label: {
+                VStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.pink.opacity(0.3), Color.purple.opacity(0.3), Theme.mint.opacity(0.3)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 70, height: 70)
+
+                        Image(systemName: generatedCharacter.iconSymbol.isEmpty ? "paintpalette.fill" : generatedCharacter.iconSymbol)
+                            .font(.system(size: 28))
+                            .foregroundStyle(generatedCharacter.colorScheme.swatch)
+                    }
+
+                    Text(supportsImagePlayground ? "Draw Your Companion" : "Artwork Unavailable")
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.primary)
+
+                    Text(supportsImagePlayground ? "Creates very happy, normal and sad poses" : "Image Playground isn't available on this device")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(width: 220, height: 170)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(
+                            style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+                        )
+                        .foregroundStyle(Color.purple.opacity(0.4))
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(!supportsImagePlayground || isBusy)
+        }
+    }
+
+    /// One tile per mood; tapping a tile previews that mood.
+    private var poseStrip: some View {
+        HStack(spacing: 10) {
+            ForEach([CompanionMood.energetic, .content, .lazy], id: \.self) { mood in
+                Button {
+                    previewMood = mood
+                } label: {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+
+                            if let image = poseImage(for: mood) {
+                                let isCutout = !artist.isWorking && artwork?.isCutout == true
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .aspectRatio(contentMode: isCutout ? .fit : .fill)
+                                    .padding(isCutout ? 6 : 0)
+                            } else if artist.step.mood == mood {
+                                ProgressView()
+                            } else {
+                                Text(mood.poseEmoji)
+                                    .font(.title2)
+                                    .opacity(0.4)
+                            }
+                        }
+                        .frame(height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(Color.purple.opacity(previewMood == mood ? 0.7 : 0), lineWidth: 2)
+                        )
+
+                        Text(mood.poseName)
+                            .font(.system(.caption, design: .rounded, weight: previewMood == mood ? .semibold : .regular))
+                            .foregroundStyle(previewMood == mood ? .primary : .secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// The pose to show for a mood: the live draft while drawing, otherwise the finished artwork.
+    private func poseImage(for mood: CompanionMood) -> UIImage? {
+        artist.isWorking ? draftPoses[mood] : artwork?.pose(for: mood)
     }
 
     // MARK: - Customization Section
@@ -439,6 +498,19 @@ struct CharacterCreationView: View {
                     .foregroundStyle(.secondary)
                 TextField("Species Title", text: $generatedCharacter.speciesTitle)
                     .textFieldStyle(.roundedBorder)
+            }
+
+            // Appearance Field (drives the artwork)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Look")
+                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                TextField("Body shape, colors, signature features", text: $generatedCharacter.appearance, axis: .vertical)
+                    .lineLimit(2...4)
+                    .textFieldStyle(.roundedBorder)
+                Text("Used to draw every mood. Tap Redraw Artwork after changing it.")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundStyle(.tertiary)
             }
 
             // Habit Motto Field
@@ -493,23 +565,71 @@ struct CharacterCreationView: View {
     }
 
     // MARK: - Actions
-    private func generateCharacterAndOpenPlayground() async {
-        let character = await generator.generateCharacter(from: promptText)
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
-            self.generatedCharacter = character
+    private func createCompanion() {
+        creationTask?.cancel()
+        creationTask = Task {
+            let character = await generator.generateCharacter(from: promptText)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
+                generatedCharacter = character
+            }
+            await drawArtwork()
         }
-        // Immediately present Image Playground for full character image creation
-        showingImagePlayground = true
+    }
+
+    private func redrawArtwork() {
+        creationTask?.cancel()
+        creationTask = Task { await drawArtwork() }
+    }
+
+    private func drawArtwork() async {
+        guard supportsImagePlayground else {
+            artworkError = "Image Playground isn't available on this device, so your companion will use its icon."
+            return
+        }
+        artworkError = nil
+        draftPoses = [:]
+        do {
+            let result = try await artist.drawArtwork(for: generatedCharacter) { mood, image in
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
+                    draftPoses[mood] = image
+                    previewMood = mood
+                }
+            }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
+                artwork = result
+                artworkChanged = true
+                previewMood = .energetic
+            }
+            if !result.unconfirmedMoods.isEmpty {
+                let names = CharacterArtworkService.drawingOrder
+                    .filter(result.unconfirmedMoods.contains)
+                    .map { $0.poseName.lowercased() }
+                    .joined(separator: " and ")
+                artworkError = "The \(names) pose didn't come out clearly after \(CharacterArtworkService.maxAttempts) tries, so the closest one is used. Tap Redraw Artwork to try again."
+            }
+            if !result.missingMoods.isEmpty {
+                let names = CharacterArtworkService.drawingOrder
+                    .filter(result.missingMoods.contains)
+                    .map { $0.poseName.lowercased() }
+                    .joined(separator: " and ")
+                artworkError = "Image Playground couldn't draw the \(names) pose, so it uses the normal pose. Tap Redraw Artwork to try again."
+            }
+        } catch {
+            artworkError = CharacterArtworkService.message(for: error)
+        }
+        draftPoses = [:]
     }
 
     private func saveAndAdoptCharacter() {
-        // Save custom character data and avatar image
-        CustomCharacterManager.shared.save(
-            character: generatedCharacter,
-            newImage: customAvatarImage
-        )
-        if customAvatarImage == nil {
-            CustomCharacterManager.shared.deleteCustomImage()
+        let manager = CustomCharacterManager.shared
+        manager.save(character: generatedCharacter)
+        if artworkChanged {
+            if let artwork {
+                manager.saveArtwork(artwork)
+            } else {
+                manager.deleteArtwork()
+            }
         }
 
         // Set as active companion
@@ -524,23 +644,20 @@ struct CharacterCreationView: View {
     }
 }
 
-// MARK: - Image Playground Sheet Helper
-#if canImport(ImagePlayground)
-struct ImagePlaygroundModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    let concept: String
-    let onCompletion: (URL) -> Void
+private extension CompanionMood {
+    var poseName: String {
+        switch self {
+        case .energetic: return "Very Happy"
+        case .content: return "Normal"
+        case .lazy: return "Sad"
+        }
+    }
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26.1, macOS 15.2, visionOS 2.1, *) {
-            content.imagePlaygroundSheet(
-                isPresented: $isPresented,
-                concept: concept,
-                onCompletion: onCompletion
-            ).imagePlaygroundGenerationStyle(.externalProvider, in: .init())
-        } else {
-            content
+    var poseEmoji: String {
+        switch self {
+        case .energetic: return "⚡️"
+        case .content: return "🌿"
+        case .lazy: return "💤"
         }
     }
 }
-#endif

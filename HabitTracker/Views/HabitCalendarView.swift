@@ -117,6 +117,6 @@ struct HabitCalendarView: View {
             }
             CompanionProgress.recordCompletion(by: added)
         }
-        WidgetRefresher.reloadAll()
+        WidgetRefresher.reloadAll(after: modelContext)
     }
 }

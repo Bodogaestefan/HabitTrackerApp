@@ -66,7 +66,7 @@ struct HabitDetailView: View {
             Button("Delete", role: .destructive) {
                 NotificationManager.cancel(for: habit)
                 modelContext.delete(habit)
-                WidgetRefresher.reloadAll()
+                WidgetRefresher.reloadAll(after: modelContext)
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}

@@ -15,24 +15,26 @@ struct ContentView: View {
     private var colorScheme: CompanionColorScheme { CompanionColorScheme(rawValue: colorSchemeRaw) ?? .classic }
     private var species: CompanionSpecies { CompanionSpecies(rawValue: speciesRaw) ?? .cat }
     private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
+    private var totalLogs: Int { habits.reduce(0) { $0 + $1.logs.count } }
     @State private var showingAddHabit = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
+                    // Companion scene card
                     ZStack {
                         MoodSceneView(mood: mood)
-                            .frame(height: 160)
-                        CompanionView(species: species, mood: mood, name: companionName, colorScheme: colorScheme)
+                        CompanionView(species: species, mood: mood, name: companionName, colorScheme: colorScheme, activityCount: totalLogs)
                             .id("\(speciesRaw)_\(companionName)_\(colorSchemeRaw)")
-                            .transaction { transaction in
-                                transaction.animation = nil
-                            }
+                            .transaction { $0.animation = nil }
                     }
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
+                    .frame(height: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
+                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .onTapGesture { showingCompanionSettings = true }
+                    .padding(.vertical, 4)
 
                     ForEach(habits) { habit in
                         NavigationLink(value: habit) {
@@ -48,22 +50,17 @@ struct ContentView: View {
             }
             .background(Theme.backgroundGradient)
             .scrollContentBackground(.hidden)
-            .navigationDestination(for: Habit.self) { habit in
-                HabitDetailView(habit: habit)
-            }
+            .navigationDestination(for: Habit.self) { HabitDetailView(habit: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: { showingAddHabit = true }) {
+                    Button { showingAddHabit = true } label: {
                         Label("Add Habit", systemImage: "plus")
                     }
                 }
             }
-            .sheet(isPresented: $showingAddHabit) {
-                AddHabitView()
-            }
-            .sheet(isPresented: $showingCompanionSettings) {
-                CompanionSettingsView()
-            }
+            .sheet(isPresented: $showingAddHabit) { AddHabitView() }
+            .sheet(isPresented: $showingCompanionSettings) { CompanionSettingsView() }
+            .task { await CustomCharacterManager.shared.upgradeLegacyAvatarIfNeeded() }
             .overlay {
                 if habits.isEmpty {
                     ContentUnavailableView(

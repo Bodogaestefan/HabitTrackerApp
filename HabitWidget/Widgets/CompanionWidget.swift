@@ -32,8 +32,11 @@ struct CompanionProvider: TimelineProvider {
         let colorScheme = CompanionColorScheme(rawValue: colorSchemeRaw) ?? .classic
 
         let entry = CompanionEntry(date: Date(), species: species, mood: mood, name: name, colorScheme: colorScheme)
-        let nextUpdate = Calendar.current.date(byAdding: .hour, value: 2, to: Date())!
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+        // Refresh every two hours, and at midnight so the mood starts fresh for the new day.
+        let calendar = Calendar.current
+        let inTwoHours = calendar.date(byAdding: .hour, value: 2, to: Date())!
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
+        completion(Timeline(entries: [entry], policy: .after(min(inTwoHours, midnight))))
     }
 }
 

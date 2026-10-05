@@ -1,27 +1,76 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
-public enum CustomAvatarStore {
-    private static var cachedImage: UIImage? = nil
-    private static var lastTimestamp: Double = -1
+/// Reads the custom companion's artwork from the app group: one picture per mood,
+/// shared by the app and the widget.
+enum CustomAvatarStore {
+    static let legacyFileName = "custom_companion_avatar.png"
+    static let timestampKey = "customCompanionAvatarTimestamp"
+    static let cutoutKey = "customCompanionAvatarIsCutout"
 
-    public static func loadAvatarImage() -> UIImage? {
-        let defaults = UserDefaults(suiteName: SharedModelContainer.appGroupID)
-        let currentTimestamp = defaults?.double(forKey: "customCompanionAvatarTimestamp") ?? 0
-        if let cached = cachedImage, lastTimestamp == currentTimestamp, lastTimestamp != 0 {
+    private static var cache: [String: UIImage?] = [:]
+    private static var cacheTimestamp: Double = -1
+
+    private static var defaults: UserDefaults? {
+        UserDefaults(suiteName: SharedModelContainer.appGroupID)
+    }
+
+    static func fileName(for mood: CompanionMood) -> String {
+        "custom_companion_\(mood.rawValue).png"
+    }
+
+    static func fileURL(named name: String) -> URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: SharedModelContainer.appGroupID)?
+            .appendingPathComponent(name)
+    }
+
+    /// Whether the artwork had its background removed, so it can be shown unframed.
+    static var isCutout: Bool {
+        defaults?.bool(forKey: cutoutKey) ?? false
+    }
+
+    /// The artwork for a mood, falling back to the calm pose and then to an older single-picture avatar.
+    static func loadAvatarImage(for mood: CompanionMood = .content) -> UIImage? {
+        let timestamp = defaults?.double(forKey: timestampKey) ?? 0
+        if timestamp != cacheTimestamp {
+            cache.removeAll()
+            cacheTimestamp = timestamp
+        }
+        for name in [fileName(for: mood), fileName(for: .content), legacyFileName] {
+            if let image = image(named: name) {
+                return image
+            }
+        }
+        return nil
+    }
+
+    /// A downscaled copy of the mood artwork for widgets. WidgetKit refuses to render images much
+    /// larger than the widget itself, which leaves the widget stuck on its previous snapshot.
+    static func loadAvatarThumbnail(for mood: CompanionMood, maxPixelSize: Int) -> UIImage? {
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ] as CFDictionary
+        for name in [fileName(for: mood), fileName(for: .content), legacyFileName] {
+            guard let url = fileURL(named: name),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { continue }
+            return UIImage(cgImage: thumbnail)
+        }
+        return nil
+    }
+
+    private static func image(named name: String) -> UIImage? {
+        if let cached = cache[name] {
             return cached
         }
-        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedModelContainer.appGroupID) else { return nil }
-        let fileURL = containerURL.appendingPathComponent("custom_companion_avatar.png")
-        guard FileManager.default.fileExists(atPath: fileURL.path),
-              let data = try? Data(contentsOf: fileURL),
-              let image = UIImage(data: data) else {
-            cachedImage = nil
-            lastTimestamp = currentTimestamp
-            return nil
-        }
-        cachedImage = image
-        lastTimestamp = currentTimestamp
+        let image = fileURL(named: name)
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { UIImage(data: $0) }
+        cache[name] = image
         return image
     }
 }
@@ -58,8 +107,17 @@ enum CompanionSpecies: String, CaseIterable, Identifiable {
     }
 }
 
-enum CompanionMood {
+enum CompanionMood: String, CaseIterable {
     case energetic, content, lazy
+
+    /// Higher is happier; tells a mood lift from a slump.
+    var rank: Int {
+        switch self {
+        case .lazy: return 0
+        case .content: return 1
+        case .energetic: return 2
+        }
+    }
 
     static func calculate(from habits: [Habit]) -> CompanionMood {
         let calendar = Calendar.current
