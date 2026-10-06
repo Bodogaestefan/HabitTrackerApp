@@ -194,7 +194,14 @@ final class CharacterArtworkService: ObservableObject {
             do {
                 // The user's photo or sketch leads; the simplest request drops it in case it's what was rejected.
                 let starting = detail == .minimal ? [] : CompanionArtPrompt.startingConcepts(start)
-                return try await renderer.draw(starting + CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong, detail: detail), editing: false)
+                let concepts = starting + CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong, detail: detail)
+                let image = try await renderer.draw(concepts, editing: false)
+                // A character cut off at the edge (an ear past the top, feet past the bottom) can't be fixed
+                // afterwards, so ask once more for a drawing that fits.
+                guard await CompanionCutout.isCutOffConcurrently(image) else { return image }
+                log.info("Companion \(mood.rawValue, privacy: .public) drawing was cut off at the edge; drawing it again")
+                let retry = try await renderer.draw(concepts, editing: false)
+                return await CompanionCutout.isCutOffConcurrently(retry) ? image : retry
             } catch where PlaygroundRenderer.isWorthRetrying(error) {
                 log.error("Companion \(mood.rawValue, privacy: .public) \(String(describing: detail), privacy: .public) request failed: \(String(describing: error), privacy: .public)")
                 lastError = error
@@ -630,10 +637,46 @@ nonisolated enum CompanionCutout {
         return restoreMissedParts(of: cutout, from: image) ?? cutout
     }
 
-    /// Vision often leaves out the feet when lifting a character, treating them as part of the ground or the
-    /// shadow under it. When the drawing has a plain background, the drawing itself shows where the character
-    /// is, so character pixels the mask missed are added back, growing outward from the lower part of what was
-    /// kept. Pixels that look like a cast shadow (the background color, only darker) stay out.
+    /// `isCutOff`, off the main thread.
+    @concurrent
+    static func isCutOffConcurrently(_ image: CGImage) async -> Bool {
+        isCutOff(image)
+    }
+
+    /// Whether a drawing cuts the character off at its edge (an ear past the top, feet past the bottom).
+    /// On a plain background the border should be nothing but background; character pixels there mean
+    /// part of the character is missing from the drawing itself.
+    static func isCutOff(_ image: CGImage) -> Bool {
+        guard let pixels = rgbaPixels(of: image) else { return false }
+        let width = image.width, height = image.height
+        var border: [(Double, Double, Double)] = []
+        for x in stride(from: 0, to: width, by: 3) {
+            border.append(color(at: x, 1, in: pixels, width: width))
+            border.append(color(at: x, height - 2, in: pixels, width: width))
+        }
+        for y in stride(from: 0, to: height, by: 3) {
+            border.append(color(at: 1, y, in: pixels, width: width))
+            border.append(color(at: width - 2, y, in: pixels, width: width))
+        }
+        // The background is the most common border color; use the median of each channel.
+        func median(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
+        let background = (median(border.map(\.0)), median(border.map(\.1)), median(border.map(\.2)))
+        let differing = border.filter { c in
+            let difference = max(abs(c.0 - background.0), abs(c.1 - background.1), abs(c.2 - background.2))
+            guard difference > 0.15 else { return false }
+            let ratios = [c.0 / max(background.0, 0.01), c.1 / max(background.1, 0.01), c.2 / max(background.2, 0.01)]
+            let isShadow = ratios.max()! < 0.97 && ratios.max()! - ratios.min()! < 0.07
+            return !isShadow
+        }.count
+        // A busy background makes the border vary everywhere; only a plain one with a few odd stretches counts.
+        let share = Double(differing) / Double(border.count)
+        return share > 0.004 && share < 0.25
+    }
+
+    /// Vision often leaves out parts of a character when lifting it: feet it mistakes for the ground or a shadow,
+    /// pale ears or tails against a light background. When the drawing has a plain background, the drawing
+    /// itself shows where the character is, so character pixels the mask missed are added back, growing outward
+    /// from what was kept. Pixels that look like a cast shadow (the background color, only darker) stay out.
     private static func restoreMissedParts(of cutout: CGImage, from original: CGImage) -> CGImage? {
         let width = original.width, height = original.height
         guard cutout.width == width, cutout.height == height,
@@ -672,13 +715,15 @@ nonisolated enum CompanionCutout {
             }
         }
         guard maxY >= minY else { return nil }
-        let regionTop = maxY - (maxY - minY) / 3
-        let regionMinX = max(minX - (maxX - minX) / 6, 0), regionMaxX = min(maxX + (maxX - minX) / 6, width - 1)
+        // Grow anywhere around the kept character, with room for parts that stick out (ears, tails, feet).
+        let padX = (maxX - minX) / 6, padY = (maxY - minY) / 6
+        let regionMinX = max(minX - padX, 0), regionMaxX = min(maxX + padX, width - 1)
+        let regionTop = max(minY - padY, 0), regionBottom = min(maxY + padY, height - 1)
 
         var queue: [Int] = []
         var visited = [Bool](repeating: false, count: width * height)
-        for y in regionTop...maxY {
-            for x in regionMinX...regionMaxX where result[(y * width + x) * 4 + 3] > 128 {
+        for y in minY...maxY {
+            for x in minX...maxX where result[(y * width + x) * 4 + 3] > 128 {
                 queue.append(y * width + x)
                 visited[y * width + x] = true
             }
@@ -689,7 +734,7 @@ nonisolated enum CompanionCutout {
             let index = queue[head]; head += 1
             let x = index % width, y = index / width
             for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
-                guard nx >= regionMinX, nx <= regionMaxX, ny >= regionTop, ny < height else { continue }
+                guard nx >= regionMinX, nx <= regionMaxX, ny >= regionTop, ny <= regionBottom else { continue }
                 let neighbor = ny * width + nx
                 guard !visited[neighbor] else { continue }
                 visited[neighbor] = true

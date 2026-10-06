@@ -568,12 +568,23 @@ struct CompanionStudioView: View {
         Task {
             var result = await CharacterArtworkService.assemble(drawn)
             result.missingMoods = Set(CompanionMood.allCases).subtracting(drawn.keys)
+            var cutOff: [CompanionMood] = []
+            for mood in CharacterArtworkService.drawingOrder {
+                if let image = drawn[mood], await CompanionCutout.isCutOffConcurrently(image) {
+                    cutOff.append(mood)
+                }
+            }
             withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
                 artwork = result
                 artworkChanged = true
                 previewMood = .energetic
             }
-            notice = Self.notice(for: result) ?? designer.fallbackNote
+            if !cutOff.isEmpty {
+                let names = cutOff.map { $0.title.lowercased() }.joined(separator: " and ")
+                notice = "The \(names) pose reaches the edge of the picture, so part of the character may be cut off. Try Redraw Artwork for a drawing that fits."
+            } else {
+                notice = Self.notice(for: result) ?? designer.fallbackNote
+            }
             assembling = false
             draftPoses = [:]
         }
@@ -620,7 +631,8 @@ private struct PlaygroundOptions: ViewModifier {
             var options = ImagePlaygroundOptions()
             options.personalization = .disabled
             options.creationStrategy = editingReference ? .editExisting : .generateNew
-            options.sizeSpecification = .closest(to: CGSize(width: 1024, height: 1024))
+            // A taller canvas leaves room above and below a standing character, so ears and feet fit.
+            options.sizeSpecification = .closest(to: CGSize(width: 1024, height: 1280))
             return AnyView(content.imagePlaygroundOptions(options))
         } else if #available(iOS 26.4, *) {
             var options = ImagePlaygroundOptions()
