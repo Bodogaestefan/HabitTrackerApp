@@ -2,6 +2,7 @@ import Combine
 import CoreImage
 import FoundationModels
 import ImagePlayground
+import OSLog
 import SwiftUI
 import UIKit
 import Vision
@@ -12,6 +13,8 @@ import Vision
 /// Image Playground leans toward friendly, smiling pictures and copies the expression of any reference image,
 /// so mood poses follow an explicit plan (see `attemptPlan`) and, where the on-device model can see images
 /// (iOS 27), every pose is checked by `PoseReviewer` and redrawn if the mood doesn't read.
+private let log = Logger(subsystem: "com.bodo.HabitTracker", category: "Artwork")
+
 @MainActor
 final class CharacterArtworkService: ObservableObject {
     static let shared = CharacterArtworkService()
@@ -63,7 +66,7 @@ final class CharacterArtworkService: ObservableObject {
                 }
             } catch let error where reference != nil && !Self.isCancellation(error) {
                 // The normal pose stands in for a mood that couldn't be drawn at all.
-                print("Companion \(mood.rawValue) pose failed: \(error)")
+                log.error("Companion \(mood.rawValue, privacy: .public) pose failed: \(String(describing: error), privacy: .public)")
                 missingMoods.insert(mood)
             }
         }
@@ -126,17 +129,16 @@ final class CharacterArtworkService: ObservableObject {
 
             let image: CGImage
             do {
-                let concepts: [ImagePlaygroundConcept]
                 switch attempt {
                 case .edit:
-                    concepts = CompanionArtPrompt.editConcepts(for: character, mood: mood, reference: reference!)
+                    image = try await renderer.draw(CompanionArtPrompt.editConcepts(for: character, mood: mood, reference: reference!), editing: true)
                 case .fresh(let strong):
-                    concepts = CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong)
+                    image = try await drawFresh(mood, of: character, strong: strong, renderer: renderer)
                 }
-                image = try await renderer.draw(concepts, editing: attempt == .edit)
             } catch where !Self.isCancellation(error) {
-                print("Companion \(mood.rawValue) attempt \(index + 1) (\(attempt)) failed: \(error)")
+                log.error("Companion \(mood.rawValue, privacy: .public) attempt \(index + 1) failed: \(String(describing: error), privacy: .public)")
                 lastError = error
+                if !PlaygroundRenderer.isWorthRetrying(error) { throw error }
                 continue
             }
 
@@ -154,7 +156,7 @@ final class CharacterArtworkService: ObservableObject {
                 return (image, true)
             }
             let verdict = review.judge(for: mood)
-            print("Companion \(mood.rawValue) attempt \(index + 1) (\(attempt)): \(review) -> \(verdict.passes ? "pass" : "fail")")
+            log.info("Companion \(mood.rawValue, privacy: .public) attempt \(index + 1): \(review.description, privacy: .public) -> \(verdict.passes ? "pass" : "fail", privacy: .public)")
             if verdict.passes {
                 return (image, true)
             }
@@ -167,6 +169,24 @@ final class CharacterArtworkService: ObservableObject {
             return (best.image, false)
         }
         throw lastError ?? CancellationError()
+    }
+
+    /// Draws a pose from the description, falling back to simpler requests when Image Playground rejects one.
+    /// It sometimes fails on long or unusual combinations of concepts, so a failed request is retried
+    /// as `.compact` and then `.minimal` before the attempt counts as failed.
+    private func drawFresh(_ mood: CompanionMood, of character: CustomCharacterData, strong: Bool,
+                           renderer: PlaygroundRenderer) async throws -> CGImage {
+        var lastError: Error = CancellationError()
+        for detail in CompanionArtPrompt.Detail.allCases {
+            try Task.checkCancellation()
+            do {
+                return try await renderer.draw(CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong, detail: detail), editing: false)
+            } catch where PlaygroundRenderer.isWorthRetrying(error) {
+                log.error("Companion \(mood.rawValue, privacy: .public) \(String(describing: detail), privacy: .public) request failed: \(String(describing: error), privacy: .public)")
+                lastError = error
+            }
+        }
+        throw lastError
     }
 
     private static func isCancellation(_ error: Error) -> Bool {
@@ -190,12 +210,33 @@ final class CharacterArtworkService: ObservableObject {
 /// - Sadness gets a prop (a small rain cloud) because a prop survives even when the face comes out soft.
 /// - Nothing is phrased as a negative ("not smiling"): image models tend to draw what is named.
 enum CompanionArtPrompt {
+    /// How much to put in a request. Image Playground occasionally rejects a request outright, so each
+    /// level asks for less: the full prompt, then the look condensed by Image Playground itself, then just
+    /// the subject and the mood.
+    enum Detail: CaseIterable {
+        case full, compact, minimal
+    }
+
     /// Concepts for drawing a pose from the description alone.
-    static func concepts(for character: CustomCharacterData, mood: CompanionMood, strong: Bool = false) -> [ImagePlaygroundConcept] {
-        var concepts: [ImagePlaygroundConcept] = expression(for: mood, strong: strong).map { .text($0) }
-        concepts.append(.text("\(subjectName(for: character)), full body, centered, facing the viewer"))
-        concepts.append(.text(look(for: character)))
-        return concepts
+    static func concepts(for character: CustomCharacterData, mood: CompanionMood, strong: Bool = false,
+                         detail: Detail = .full) -> [ImagePlaygroundConcept] {
+        let subject = subjectName(for: character)
+        let expression = expression(for: mood, strong: strong)
+        switch detail {
+        case .full:
+            return expression.map { .text($0) } + [
+                .text("\(subject), full body, centered, facing the viewer"),
+                .text(look(for: character))
+            ]
+        case .compact:
+            // The face description is the most important part of the mood; the look is condensed for us.
+            return Array(expression.prefix(2)).map { .text($0) } + [
+                .text("\(subject), cute cartoon character, full body"),
+                .extracted(from: look(for: character), title: subject)
+            ]
+        case .minimal:
+            return [.text(subject), .text("cute cartoon character with a big expressive face"), .text(moodWord(for: mood))]
+        }
     }
 
     /// Concepts for redrawing the normal pose with a new expression (iOS 27 edit mode). The instructions
@@ -211,7 +252,9 @@ enum CompanionArtPrompt {
     }
 
     static func look(for character: CustomCharacterData) -> String {
-        let appearance = character.appearance.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Long concepts are a common reason for Image Playground to fail, so keep the description short.
+        let words = character.appearance.split(whereSeparator: \.isWhitespace).prefix(30)
+        let appearance = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
         let look = appearance.isEmpty ? subjectName(for: character) : appearance
         // Eyebrows and a mouth are what carry an expression, so every character gets them;
         // "character" rather than "creature" keeps plants and objects from becoming animals.
@@ -239,6 +282,15 @@ enum CompanionArtPrompt {
                 "slumped shoulders, head hanging low, arms drooping",
                 "a small grey rain cloud floating above its head"
             ]
+        }
+    }
+
+    /// The mood in a few words, for the minimal request.
+    static func moodWord(for mood: CompanionMood) -> String {
+        switch mood {
+        case .energetic: return "overjoyed, laughing, arms raised"
+        case .content: return "calm, gentle smile"
+        case .lazy: return "sad, frowning, teary eyes"
         }
     }
 
@@ -323,7 +375,7 @@ struct PoseReviewer {
         do {
             return try await Self.describe(image, subject: subject, reference: reference)
         } catch {
-            print("Companion pose check failed: \(error)")
+            log.error("Companion pose check failed: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
@@ -460,10 +512,22 @@ private struct PlaygroundRenderer {
         (error as? ImageCreator.Error) == .creationCancelled
     }
 
+    /// Whether a simpler request or another attempt might succeed. Errors about the device, the language
+    /// or the app being in the background won't change by asking differently.
+    static func isWorthRetrying(_ error: Error) -> Bool {
+        if error is CancellationError { return false }
+        switch error as? ImageCreator.Error {
+        case .notSupported, .unavailable, .backgroundCreationForbidden, .unsupportedLanguage, .creationCancelled:
+            return false
+        default:
+            return true
+        }
+    }
+
     static func message(for error: Error) -> String {
         switch error as? ImageCreator.Error {
         case .notSupported:
-            return "Image Playground isn't supported on this device, so your companion will use its icon."
+            return "Image Playground isn't supported on this device, so companions can't be drawn here."
         case .unavailable:
             return "Image Playground isn't ready. Make sure Apple Intelligence is turned on and has finished downloading."
         case .backgroundCreationForbidden:
@@ -471,7 +535,11 @@ private struct PlaygroundRenderer {
         case .unsupportedLanguage:
             return "Image Playground doesn't support this language yet. Try describing your companion in English."
         default:
+            #if DEBUG
+            return "Image Playground couldn't draw this character. Try a different description.\n(\(String(describing: error)))"
+            #else
             return "Image Playground couldn't draw this character. Try a different description."
+            #endif
         }
     }
 }

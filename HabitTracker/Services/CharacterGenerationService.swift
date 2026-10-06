@@ -38,7 +38,6 @@ final class CharacterGenerationService: ObservableObject {
         "A friendly retro robot fueled by daily routines",
         "A grumpy cactus who secretly loves hugs",
         "A swift thunder kitten with endless morning energy",
-        "A cheerful toast slice with jam sneakers",
         "A golden sun lion celebrating every victory"
     ]
 
