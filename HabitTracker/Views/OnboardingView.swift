@@ -52,8 +52,8 @@ struct OnboardingView: View {
             actions
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-        .tint(Theme.mint)
-        .sheet(isPresented: $showingStudio) { CompanionStudioView() }
+        .tint(Theme.accent)
+        .sheet(isPresented: $showingStudio) { CompanionStudioView(designNew: true) }
         .sheet(isPresented: $showingPaywall, onDismiss: onFinish) { PaywallView() }
     }
 
@@ -67,7 +67,7 @@ struct OnboardingView: View {
                     .font(.system(size: 54, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(width: 120, height: 120)
-                    .background(Theme.mint, in: Circle())
+                    .background(Theme.accent, in: Circle())
                     .shadow(color: .black.opacity(0.15), radius: 16, y: 8)
             }
             .frame(height: 340)
@@ -98,9 +98,9 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Image(systemName: area.icon)
                                 .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(isOn ? .white : Theme.mint)
+                                .foregroundStyle(isOn ? .white : Theme.accent)
                                 .frame(width: 44, height: 44)
-                                .background(isOn ? Theme.mint : Theme.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(isOn ? Theme.accent : Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             Text(area.title)
                                 .font(.system(.headline, design: .rounded))
                             Text(area.subtitle)
@@ -111,7 +111,7 @@ struct OnboardingView: View {
                         .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
                         .padding(14)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(isOn ? Theme.mint : .clear, lineWidth: 2))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(isOn ? Theme.accent : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -133,9 +133,9 @@ struct OnboardingView: View {
                         HStack(spacing: 14) {
                             Image(systemName: template.icon)
                                 .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Theme.mint)
+                                .foregroundStyle(Theme.accent)
                                 .frame(width: 38, height: 38)
-                                .background(Theme.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(template.name)
                                     .font(.system(.body, design: .rounded, weight: .semibold))
@@ -146,7 +146,7 @@ struct OnboardingView: View {
                             Spacer(minLength: 0)
                             Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                                 .font(.title2)
-                                .foregroundStyle(isOn ? Theme.mint : Color.secondary.opacity(0.4))
+                                .foregroundStyle(isOn ? Theme.accent : Color.secondary.opacity(0.4))
                         }
                         .padding(12)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -165,13 +165,14 @@ struct OnboardingView: View {
             ZStack {
                 MoodSceneView(mood: .content)
                 if let artwork = companionArtwork {
-                    LivingCompanionImage(image: artwork, mood: .content, isCutout: CompanionStore.isCutout, size: CGSize(width: 180, height: 170))
+                    LivingCompanionImage(image: artwork, mood: .content, isCutout: CompanionStore.isCutout, size: CGSize(width: 180, height: 170),
+                                         blinkImage: CompanionStore.blinkImage(for: .content))
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, 14)
                 } else {
                     Image(systemName: "sparkles")
                         .font(.system(size: 40, weight: .semibold))
-                        .foregroundStyle(Theme.accentGradient)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 96, height: 96)
                         .background(.ultraThinMaterial, in: Circle())
                 }
@@ -198,10 +199,10 @@ struct OnboardingView: View {
             Spacer(minLength: 20)
             Image(systemName: "bell.badge.fill")
                 .font(.system(size: 52, weight: .semibold))
-                .foregroundStyle(Theme.mint)
+                .foregroundStyle(Theme.accent)
                 .symbolEffect(.bounce, options: .repeat(2))
                 .frame(width: 120, height: 120)
-                .background(Theme.mint.opacity(0.12), in: Circle())
+                .background(Theme.accent.opacity(0.12), in: Circle())
             VStack(spacing: 12) {
                 Text("A nudge at the right time")
                     .font(.system(.title, design: .rounded, weight: .bold))
@@ -234,7 +235,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(Step.allCases.dropFirst(), id: \.self) { item in
                     Capsule()
-                        .fill(item.rawValue <= step.rawValue ? Theme.mint : Color.secondary.opacity(0.2))
+                        .fill(item.rawValue <= step.rawValue ? Theme.accent : Color.secondary.opacity(0.2))
                         .frame(height: 5)
                 }
             }
@@ -246,18 +247,9 @@ struct OnboardingView: View {
 
     private var actions: some View {
         VStack(spacing: 10) {
-            Button(action: primaryAction) {
-                Text(primaryTitle)
-                    .font(.system(.headline, design: .rounded))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(step == .companion && companionArtwork == nil && supportsImagePlayground ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.mint),
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(step == .goals && areas.isEmpty)
-            .opacity(step == .goals && areas.isEmpty ? 0.5 : 1)
+            Button(primaryTitle, action: primaryAction)
+                .buttonStyle(.primary)
+                .disabled(step == .goals && areas.isEmpty)
 
             if let secondaryTitle {
                 Button(secondaryTitle, action: secondaryAction)
@@ -285,6 +277,7 @@ struct OnboardingView: View {
     private var secondaryTitle: String? {
         switch step {
         case .companion where companionArtwork == nil && supportsImagePlayground: return "Maybe Later"
+        case .companion where supportsImagePlayground: return "Design My Own"
         case .reminders: return "Not Now"
         default: return nil
         }
@@ -312,9 +305,12 @@ struct OnboardingView: View {
     }
 
     private func secondaryAction() {
-        if step == .reminders {
+        switch step {
+        case .reminders:
             finish()
-        } else {
+        case .companion where companionArtwork != nil:
+            showingStudio = true
+        default:
             advance()
         }
     }
@@ -356,7 +352,8 @@ struct OnboardingView: View {
 
     private var companionMessage: String {
         if companionArtwork != nil {
-            return "\(companionName) will be on your home screen, celebrating your good days and keeping you company on the hard ones."
+            let designYourOwn = supportsImagePlayground ? " With Pro, you can also design your own." : ""
+            return "\(companionName) lives on your home screen, celebrating your good days and keeping you company on the hard ones.\(designYourOwn)"
         }
         if supportsImagePlayground {
             return "Describe any character and Apple Intelligence brings it to life. It's happy when you keep your habits and a little sad when you don't."

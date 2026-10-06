@@ -38,18 +38,13 @@ struct CompanionView: View {
         let isCutout = CompanionStore.isCutout
         return VStack(spacing: 8) {
             ZStack {
-                // Ground shadow for a sense of weight
-                Ellipse()
-                    .fill(Color.black.opacity(0.18))
-                    .frame(width: size * 1.1, height: size * 0.18)
-                    .blur(radius: 3)
-                    .offset(y: size * (isCutout ? 0.94 : 0.9))
-
+                // CompanionReactions also draws the ground shadow, so it can react to jumps and landings.
                 LivingCompanionImage(
                     image: artwork,
                     mood: artworkMood ?? mood,
                     isCutout: isCutout,
-                    size: CGSize(width: size * 2.1, height: size * 1.95)
+                    size: CGSize(width: size * 2.1, height: size * 1.95),
+                    blinkImage: CompanionStore.blinkImage(for: artworkMood ?? mood)
                 )
                 .modifier(CompanionReactions(mood: mood, activityCount: activityCount, size: size))
 
@@ -104,7 +99,7 @@ struct CompanionView: View {
         VStack(spacing: 10) {
             Image(systemName: "sparkles")
                 .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(Theme.accentGradient)
+                .foregroundStyle(Theme.accent)
                 .frame(width: 64, height: 64)
                 .background(.ultraThinMaterial, in: Circle())
 

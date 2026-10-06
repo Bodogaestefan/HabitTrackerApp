@@ -13,40 +13,51 @@ struct CounterControl: View {
     private var isComplete: Bool { count >= target }
 
     var body: some View {
-        HStack(spacing: 6) {
-            if target <= 8 {
-                ForEach(0..<target, id: \.self) { index in
+        // One ring that fills with each tap and becomes a check at the goal, matching yes/no habits.
+        Button(action: increment) {
+            ZStack {
+                if isComplete {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title)
+                        .foregroundStyle(Theme.accent)
+                } else {
                     Circle()
-                        .fill(index < count ? Theme.mint : Color.gray.opacity(0.18))
-                        .frame(width: 15, height: 15)
-                        .scaleEffect(index == count - 1 && bounceTrigger ? 1.3 : 1.0)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.5), value: bounceTrigger)
-                        .onTapGesture {
-                            setCount(to: index < count ? index : index + 1)
-                        }
+                        .stroke(Color.gray.opacity(0.25), lineWidth: 3)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(count) / CGFloat(max(target, 1)))
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(count)")
+                        .font(.system(.footnote, design: .rounded, weight: .bold))
+                        .foregroundStyle(count > 0 ? Theme.accentText : .secondary)
+                        .contentTransition(.numericText())
                 }
-            } else {
-                Button(action: increment) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(isComplete ? Theme.mint.opacity(0.35) : Theme.mint)
-                }
-                .buttonStyle(.plain)
-                .disabled(isComplete)
-
-                Text(countLabel)
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 30, height: 30)
+            .scaleEffect(bounceTrigger ? 1.12 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: bounceTrigger)
+            .animation(.snappy, value: count)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Undo One", systemImage: "minus.circle") { setCount(to: count - 1) }
+                .disabled(count == 0)
+            Button("Reset Today", systemImage: "arrow.counterclockwise", role: .destructive) { setCount(to: 0) }
+                .disabled(count == 0)
+        }
+        .sensoryFeedback(trigger: count) { old, new in
+            new >= target && old < target ? .success : .increase
+        }
+        .accessibilityLabel(habit.name)
+        .accessibilityValue(habit.progressLabel(on: today))
+        .accessibilityHint(isComplete ? "Done for today" : "Adds one")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: increment()
+            case .decrement: setCount(to: count - 1)
+            @unknown default: break
             }
         }
-        .sensoryFeedback(.increase, trigger: count)
-    }
-
-    private var countLabel: String {
-        if let unit = habit.countUnit, !unit.isEmpty {
-            return "\(count)/\(target) \(unit)"
-        }
-        return "\(count)/\(target)"
     }
 
     private func increment() {

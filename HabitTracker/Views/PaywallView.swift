@@ -31,7 +31,7 @@ struct PaywallView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     Benefit(icon: "infinity", title: "Unlimited habits", detail: "The free version tracks up to \(AppInfo.freeHabitLimit).")
-                    Benefit(icon: "wand.and.stars", title: "Recreate your companion anytime", detail: "Design new companions and redraw their moods.")
+                    Benefit(icon: "wand.and.stars", title: "Design your own companion", detail: "Describe any character and Apple Intelligence draws it in every mood. Needs an iPhone with Apple Intelligence.")
                     Benefit(icon: "chart.bar.xaxis", title: "Full stats", detail: "Weekly charts and 30-day completion for every habit.")
                     Benefit(icon: "heart.fill", title: "Support future updates", detail: "Made by an independent developer.")
                 }
@@ -85,13 +85,14 @@ struct PaywallView: View {
         ZStack {
             MoodSceneView(mood: .energetic)
             if let companion = CompanionStore.image(for: .energetic) {
-                LivingCompanionImage(image: companion, mood: .energetic, isCutout: CompanionStore.isCutout, size: CGSize(width: 170, height: 160))
+                LivingCompanionImage(image: companion, mood: .energetic, isCutout: CompanionStore.isCutout, size: CGSize(width: 170, height: 160),
+                                     blinkImage: CompanionStore.blinkImage(for: .energetic))
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 14)
             } else {
                 Image(systemName: "sparkles")
                     .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(Theme.accentGradient)
+                    .foregroundStyle(Theme.accent)
                     .frame(width: 96, height: 96)
                     .background(.ultraThinMaterial, in: Circle())
             }
@@ -135,22 +136,14 @@ struct PaywallView: View {
             guard let selected else { return }
             Task { await buy(selected) }
         } label: {
-            Group {
-                if isPurchasing {
-                    ProgressView().tint(.white)
-                } else {
-                    Text(callToAction)
-                }
+            if isPurchasing {
+                ProgressView().tint(.white)
+            } else {
+                Text(callToAction)
             }
-            .font(.system(.headline, design: .rounded))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.primary)
         .disabled(selected == nil || isPurchasing)
-        .opacity(selected == nil ? 0.5 : 1)
         .padding(.horizontal)
     }
 

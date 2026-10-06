@@ -31,6 +31,8 @@ struct HabitProvider: TimelineProvider {
     }
 
     private func currentEntry() -> HabitEntry {
+        // The accent may have changed in the app since this widget last ran.
+        AppSettings.shared.reload()
         let modelContext = ModelContext(SharedModelContainer.container)
         let descriptor = FetchDescriptor<Habit>(sortBy: [SortDescriptor(\.createdAt)])
         let habits = (try? modelContext.fetch(descriptor)) ?? []

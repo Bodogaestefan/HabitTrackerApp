@@ -3,10 +3,12 @@ import SwiftData
 
 struct ContentView: View {
     @Query(sort: \Habit.createdAt) private var habits: [Habit]
-    @State private var showingCompanionStudio = false
+    @State private var showingCollection = false
     @State private var showingAddHabit = false
     @State private var showingPaywall = false
     @State private var showingCoach = false
+    @State private var showingSettings = false
+    private let settings = AppSettings.shared
     @StateObject private var store = StoreService.shared
 
     private var mood: CompanionMood { CompanionMood.calculate(from: habits) }
@@ -16,18 +18,20 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    // Companion scene card
-                    ZStack {
-                        MoodSceneView(mood: mood)
-                        CompanionView(mood: mood, activityCount: totalLogs)
-                            .transaction { $0.animation = nil }
+                    if settings.showsCompanion {
+                        // Companion scene card
+                        ZStack {
+                            MoodSceneView(mood: mood)
+                            CompanionView(mood: mood, activityCount: totalLogs)
+                                .transaction { $0.animation = nil }
+                        }
+                        .frame(height: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .shadow(color: .black.opacity(0.12), radius: 12, x: 0, y: 4)
+                        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .onTapGesture { showingCollection = true }
+                        .padding(.vertical, 4)
                     }
-                    .frame(height: 200)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .shadow(color: .black.opacity(0.25), radius: 12, x: 0, y: 6)
-                    .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .onTapGesture { showingCompanionStudio = true }
-                    .padding(.vertical, 4)
 
                     ForEach(habits) { habit in
                         NavigationLink(value: habit) {
@@ -38,16 +42,21 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
-            .background(Theme.backgroundGradient)
+            .background(Theme.background)
             .scrollContentBackground(.hidden)
+            .navigationTitle("Today")
             .navigationDestination(for: Habit.self) { HabitDetailView(habit: $0) }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
                 if !store.isPro {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showingPaywall = true } label: {
                             Label("Upgrade to Pro", systemImage: "crown.fill")
                         }
-                        .tint(Theme.accent)
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -62,9 +71,10 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingAddHabit) { AddHabitView() }
-            .sheet(isPresented: $showingCompanionStudio) { CompanionStudioView() }
+            .sheet(isPresented: $showingCollection) { CompanionCollectionView() }
             .sheet(isPresented: $showingPaywall) { PaywallView() }
             .sheet(isPresented: $showingCoach) { HabitCoachView() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
             .task { await NotificationManager.rescheduleAll(habits) }
             .overlay {
                 if habits.isEmpty {
@@ -79,7 +89,6 @@ struct ContentView: View {
                             Label("Ask the Habit Coach", systemImage: "wand.and.sparkles")
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
                     }
                 }
             }

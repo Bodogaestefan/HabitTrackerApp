@@ -7,7 +7,7 @@ import SwiftUI
 import UIKit
 import Vision
 
-/// Draws the companion in all three moods with Image Playground's on-device Animation style, in the background
+/// Draws the companion in all three moods with Image Playground in the style chosen in Settings, in the background
 /// (no Playground UI), then lifts the character off its background so it can be animated.
 ///
 /// Image Playground leans toward friendly, smiling pictures and copies the expression of any reference image,
@@ -43,13 +43,16 @@ final class CharacterArtworkService: ObservableObject {
     private init() {}
 
     /// Draws every mood pose. `onPose` receives each drawing as soon as it's made, before the cut-out step.
+    /// `start` is a photo or sketch the user began with; it guides the normal pose, which the other moods follow.
     func drawArtwork(
         for character: CustomCharacterData,
+        startingFrom start: CompanionReference? = nil,
         onPose: (CompanionMood, UIImage) -> Void
     ) async throws -> CompanionArtwork {
         defer { step = .idle }
-        let renderer = try await PlaygroundRenderer()
-        var reviewer = PoseReviewer.makeIfAvailable()
+        let choice = AppSettings.shared.imageStyle
+        let renderer = try await PlaygroundRenderer(preferring: choice)
+        var reviewer = AppSettings.shared.checksPoses ? PoseReviewer.makeIfAvailable() : nil
 
         var drawn: [CompanionMood: CGImage] = [:]
         var missingMoods: Set<CompanionMood> = []
@@ -58,7 +61,8 @@ final class CharacterArtworkService: ObservableObject {
             try Task.checkCancellation()
             let reference = drawn[.content]
             do {
-                let pose = try await drawPose(mood, of: character, reference: reference, renderer: renderer, reviewer: &reviewer, onPose: onPose)
+                let pose = try await drawPose(mood, of: character, reference: reference, start: mood == .content ? start : nil,
+                                              renderer: renderer, reviewer: &reviewer, onPose: onPose)
                 drawn[mood] = pose.image
                 onPose(mood, UIImage(cgImage: pose.image))
                 if !pose.confirmed {
@@ -72,17 +76,24 @@ final class CharacterArtworkService: ObservableObject {
         }
 
         step = .bringingToLife
-        let moods = Array(drawn.keys)
-        var artwork: CompanionArtwork
-        if let cutouts = await CompanionCutout.liftSubjects(from: moods.compactMap { drawn[$0] }) {
-            let poses = Dictionary(uniqueKeysWithValues: zip(moods, cutouts.map { UIImage(cgImage: $0) }))
-            artwork = CompanionArtwork(poses: poses, isCutout: true)
-        } else {
-            artwork = CompanionArtwork(poses: drawn.mapValues { UIImage(cgImage: $0) }, isCutout: false)
-        }
+        var artwork = await Self.assemble(drawn)
         artwork.missingMoods = missingMoods
         artwork.unconfirmedMoods = weakMoods
+        if renderer.usesFallbackStyle {
+            artwork.styleNote = "\(choice.title) isn't available on this iPhone, so another style was used."
+        }
         return artwork
+    }
+
+    /// Turns drawn poses into companion artwork: lifts the character off the background when possible,
+    /// cropping every pose to the same frame. Also used for poses created in the Image Playground sheet.
+    static func assemble(_ drawn: [CompanionMood: CGImage]) async -> CompanionArtwork {
+        let moods = Array(drawn.keys)
+        if let cutouts = await CompanionCutout.liftSubjects(from: moods.compactMap { drawn[$0] }) {
+            let poses = Dictionary(uniqueKeysWithValues: zip(moods, cutouts.map { UIImage(cgImage: $0) }))
+            return CompanionArtwork(poses: poses, isCutout: true)
+        }
+        return CompanionArtwork(poses: drawn.mapValues { UIImage(cgImage: $0) }, isCutout: false)
     }
 
     /// How one pose is drawn.
@@ -115,6 +126,7 @@ final class CharacterArtworkService: ObservableObject {
         _ mood: CompanionMood,
         of character: CustomCharacterData,
         reference: CGImage?,
+        start: CompanionReference?,
         renderer: PlaygroundRenderer,
         reviewer: inout PoseReviewer?,
         onPose: (CompanionMood, UIImage) -> Void
@@ -133,7 +145,7 @@ final class CharacterArtworkService: ObservableObject {
                 case .edit:
                     image = try await renderer.draw(CompanionArtPrompt.editConcepts(for: character, mood: mood, reference: reference!), editing: true)
                 case .fresh(let strong):
-                    image = try await drawFresh(mood, of: character, strong: strong, renderer: renderer)
+                    image = try await drawFresh(mood, of: character, strong: strong, start: start, renderer: renderer)
                 }
             } catch where !Self.isCancellation(error) {
                 log.error("Companion \(mood.rawValue, privacy: .public) attempt \(index + 1) failed: \(String(describing: error), privacy: .public)")
@@ -175,12 +187,14 @@ final class CharacterArtworkService: ObservableObject {
     /// It sometimes fails on long or unusual combinations of concepts, so a failed request is retried
     /// as `.compact` and then `.minimal` before the attempt counts as failed.
     private func drawFresh(_ mood: CompanionMood, of character: CustomCharacterData, strong: Bool,
-                           renderer: PlaygroundRenderer) async throws -> CGImage {
+                           start: CompanionReference?, renderer: PlaygroundRenderer) async throws -> CGImage {
         var lastError: Error = CancellationError()
         for detail in CompanionArtPrompt.Detail.allCases {
             try Task.checkCancellation()
             do {
-                return try await renderer.draw(CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong, detail: detail), editing: false)
+                // The user's photo or sketch leads; the simplest request drops it in case it's what was rejected.
+                let starting = detail == .minimal ? [] : CompanionArtPrompt.startingConcepts(start)
+                return try await renderer.draw(starting + CompanionArtPrompt.concepts(for: character, mood: mood, strong: strong, detail: detail), editing: false)
             } catch where PlaygroundRenderer.isWorthRetrying(error) {
                 log.error("Companion \(mood.rawValue, privacy: .public) \(String(describing: detail), privacy: .public) request failed: \(String(describing: error), privacy: .public)")
                 lastError = error
@@ -191,6 +205,11 @@ final class CharacterArtworkService: ObservableObject {
 
     private static func isCancellation(_ error: Error) -> Bool {
         error is CancellationError || PlaygroundRenderer.isCancellation(error)
+    }
+
+    /// Whether background drawing isn't available at all (as on iOS 27, which removed it).
+    static func isUnsupported(_ error: Error) -> Bool {
+        PlaygroundRenderer.isUnsupported(error)
     }
 
     /// A friendly explanation for a failed drawing, or nil if the user cancelled.
@@ -225,17 +244,29 @@ enum CompanionArtPrompt {
         switch detail {
         case .full:
             return expression.map { .text($0) } + [
-                .text("\(subject), full body, centered, facing the viewer"),
+                .text("\(subject), whole body from head to feet, centered, facing the viewer, with empty space all around it"),
                 .text(look(for: character))
             ]
         case .compact:
             // The face description is the most important part of the mood; the look is condensed for us.
             return Array(expression.prefix(2)).map { .text($0) } + [
-                .text("\(subject), cute cartoon character, full body"),
+                .text("\(subject), cute cartoon character, whole body from head to feet"),
                 .extracted(from: look(for: character), title: subject)
             ]
         case .minimal:
             return [.text(subject), .text("cute cartoon character with a big expressive face"), .text(moodWord(for: mood))]
+        }
+    }
+
+    /// The user's photo or sketch as an Image Playground concept.
+    static func startingConcepts(_ start: CompanionReference?) -> [ImagePlaygroundConcept] {
+        switch start {
+        case .photo(let photo):
+            return photo.cgImage.map { [.image($0)] } ?? []
+        case .sketch(let drawing):
+            return [.drawing(drawing)]
+        case nil:
+            return []
         }
     }
 
@@ -258,7 +289,7 @@ enum CompanionArtPrompt {
         let look = appearance.isEmpty ? subjectName(for: character) : appearance
         // Eyebrows and a mouth are what carry an expression, so every character gets them;
         // "character" rather than "creature" keeps plants and objects from becoming animals.
-        return "\(look), cute cartoon character with big expressive eyes, expressive eyebrows and a mouth, plain soft background"
+        return "\(look), cute cartoon character with big expressive eyes, expressive eyebrows and a mouth, isolated on a plain white background"
     }
 
     static func expression(for mood: CompanionMood, strong: Bool) -> [String] {
@@ -363,11 +394,9 @@ struct PoseReviewer {
         }
     }
 
+    /// Uses the larger Private Cloud Compute model when it's available, which judges faces more reliably.
     static func makeIfAvailable() -> PoseReviewer? {
-        guard #available(iOS 27.0, *) else { return nil }
-        let model = SystemLanguageModel.default
-        guard model.isAvailable, model.capabilities.contains(.vision) else { return nil }
-        return PoseReviewer()
+        IntelligenceModel.isAvailable(for: .vision) ? PoseReviewer() : nil
     }
 
     func review(_ image: CGImage, subject: String, reference: CGImage?) async -> Review? {
@@ -382,7 +411,7 @@ struct PoseReviewer {
 
     @available(iOS 27.0, *)
     private static func describe(_ image: CGImage, subject: String, reference: CGImage?) async throws -> Review {
-        let session = LanguageModelSession(instructions: """
+        let instructions = """
             You inspect drawings of a cartoon character and report exactly what is drawn, like a careful \
             witness. Describe only what you can see; never guess what the character is meant to feel.
 
@@ -393,17 +422,18 @@ struct PoseReviewer {
             or teary.
             - Tears are visible drops on or under the eyes or cheeks.
             - A plant or object character still has a face and posture; read them the same way.
-            """)
-        let response = try await session.respond(generating: PoseVerdict.self) {
-            if let reference {
-                "Reference drawing of the character:"
-                Attachment(reference)
-            }
-            "Drawing to inspect:"
-            Attachment(image)
-            "The character is supposed to be: \(subject). Inspect the drawing."
+            """
+        let verdict = try await IntelligenceModel.run(instructions: instructions, need: .vision) { session in
+            try await session.respond(generating: PoseVerdict.self) {
+                if let reference {
+                    "Reference drawing of the character:"
+                    Attachment(reference)
+                }
+                "Drawing to inspect:"
+                Attachment(image)
+                "The character is supposed to be: \(subject). Inspect the drawing."
+            }.content
         }
-        let verdict = response.content
         return Review(
             seen: verdict.seen,
             showsSubject: verdict.showsSubject,
@@ -467,8 +497,8 @@ private struct PoseVerdict {
     var sameCharacterAsReference: Bool
 }
 
-/// Wraps `ImageCreator`, Image Playground's only UI-free API. Apple deprecated it in iOS 27 in favor of the
-/// Playground sheet, but it still works and is what lets the companion be drawn without showing that UI.
+/// Wraps `ImageCreator`, Image Playground's only UI-free API. It works through iOS 26; iOS 27 moved Image
+/// Playground to Private Cloud Compute and dropped it, so there the studio uses Image Playground's sheet instead.
 @available(iOS, deprecated: 27.0, message: "ImageCreator is deprecated; move to a replacement when Apple ships a UI-free API.")
 private struct PlaygroundRenderer {
     private let creator: ImageCreator
@@ -480,12 +510,24 @@ private struct PlaygroundRenderer {
         return false
     }
 
-    init() async throws {
+    /// The style asked for in Settings wasn't available, so another one is used.
+    let usesFallbackStyle: Bool
+
+    /// Uses the style chosen in Settings, falling back to the other on-device style if it isn't available.
+    /// ChatGPT is never offered here (Image Playground only allows it in its own sheet), so the studio
+    /// handles that choice itself; it maps to Animation in case it ever reaches this point.
+    init(preferring choice: CompanionImageStyle) async throws {
         creator = try await ImageCreator()
-        // On-device styles only; the external ChatGPT provider is never used.
         let styles = creator.availableStyles
-        let preferred: [ImagePlaygroundStyle] = [.animation, .illustration]
+        let wanted: ImagePlaygroundStyle
+        switch choice {
+        case .animation: wanted = .animation
+        case .illustration: wanted = .illustration
+        case .chatGPT: wanted = .animation
+        }
+        let preferred: [ImagePlaygroundStyle] = [wanted, .animation, .illustration]
         style = preferred.first { styles.contains($0) } ?? .animation
+        usesFallbackStyle = style != wanted
     }
 
     func draw(_ concepts: [ImagePlaygroundConcept], editing: Bool) async throws -> CGImage {
@@ -510,6 +552,10 @@ private struct PlaygroundRenderer {
 
     static func isCancellation(_ error: Error) -> Bool {
         (error as? ImageCreator.Error) == .creationCancelled
+    }
+
+    static func isUnsupported(_ error: Error) -> Bool {
+        (error as? ImageCreator.Error) == .notSupported
     }
 
     /// Whether a simpler request or another attempt might succeed. Errors about the device, the language
@@ -580,7 +626,110 @@ nonisolated enum CompanionCutout {
             croppedToInstancesExtent: false
         )
         let masked = CIImage(cvPixelBuffer: buffer)
-        return CIContext().createCGImage(masked, from: masked.extent)
+        guard let cutout = CIContext().createCGImage(masked, from: masked.extent) else { return nil }
+        return restoreMissedParts(of: cutout, from: image) ?? cutout
+    }
+
+    /// Vision often leaves out the feet when lifting a character, treating them as part of the ground or the
+    /// shadow under it. When the drawing has a plain background, the drawing itself shows where the character
+    /// is, so character pixels the mask missed are added back, growing outward from the lower part of what was
+    /// kept. Pixels that look like a cast shadow (the background color, only darker) stay out.
+    private static func restoreMissedParts(of cutout: CGImage, from original: CGImage) -> CGImage? {
+        let width = original.width, height = original.height
+        guard cutout.width == width, cutout.height == height,
+              let drawing = rgbaPixels(of: original), var result = rgbaPixels(of: cutout) else { return nil }
+
+        // The background must be plain: sample the border and require it to be nearly one color.
+        var border: [(Double, Double, Double)] = []
+        let inset = max(width / 100, 2)
+        for x in stride(from: 0, to: width, by: 4) {
+            border.append(color(at: x, inset, in: drawing, width: width))
+            border.append(color(at: x, height - 1 - inset, in: drawing, width: width))
+        }
+        for y in stride(from: 0, to: height, by: 4) {
+            border.append(color(at: inset, y, in: drawing, width: width))
+            border.append(color(at: width - 1 - inset, y, in: drawing, width: width))
+        }
+        let count = Double(border.count)
+        let background = (border.map(\.0).reduce(0, +) / count, border.map(\.1).reduce(0, +) / count, border.map(\.2).reduce(0, +) / count)
+        let spread = border.map { abs($0.0 - background.0) + abs($0.1 - background.1) + abs($0.2 - background.2) }.reduce(0, +) / count
+        guard spread < 0.12 else { return nil }
+
+        func isCharacter(_ c: (Double, Double, Double)) -> Bool {
+            let difference = max(abs(c.0 - background.0), abs(c.1 - background.1), abs(c.2 - background.2))
+            guard difference > 0.12 else { return false }
+            // A cast shadow is the background color scaled darker: every channel shrinks by about the same ratio.
+            let ratios = [c.0 / max(background.0, 0.01), c.1 / max(background.1, 0.01), c.2 / max(background.2, 0.01)]
+            let isShadow = ratios.max()! < 0.97 && ratios.max()! - ratios.min()! < 0.07
+            return !isShadow
+        }
+
+        // What the mask kept: its bounds, and seeds in its lower third to grow from.
+        var minX = width, maxX = -1, minY = height, maxY = -1
+        for y in 0..<height {
+            for x in 0..<width where result[(y * width + x) * 4 + 3] > 128 {
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxY >= minY else { return nil }
+        let regionTop = maxY - (maxY - minY) / 3
+        let regionMinX = max(minX - (maxX - minX) / 6, 0), regionMaxX = min(maxX + (maxX - minX) / 6, width - 1)
+
+        var queue: [Int] = []
+        var visited = [Bool](repeating: false, count: width * height)
+        for y in regionTop...maxY {
+            for x in regionMinX...regionMaxX where result[(y * width + x) * 4 + 3] > 128 {
+                queue.append(y * width + x)
+                visited[y * width + x] = true
+            }
+        }
+        var restored = 0
+        var head = 0
+        while head < queue.count {
+            let index = queue[head]; head += 1
+            let x = index % width, y = index / width
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                guard nx >= regionMinX, nx <= regionMaxX, ny >= regionTop, ny < height else { continue }
+                let neighbor = ny * width + nx
+                guard !visited[neighbor] else { continue }
+                visited[neighbor] = true
+                let offset = neighbor * 4
+                if result[offset + 3] > 128 {
+                    queue.append(neighbor)
+                } else if isCharacter(color(at: nx, ny, in: drawing, width: width)) {
+                    result[offset] = drawing[offset]
+                    result[offset + 1] = drawing[offset + 1]
+                    result[offset + 2] = drawing[offset + 2]
+                    result[offset + 3] = 255
+                    restored += 1
+                    queue.append(neighbor)
+                }
+            }
+        }
+        guard restored > 0 else { return nil }
+        return image(from: &result, width: width, height: height)
+    }
+
+    private static func color(at x: Int, _ y: Int, in pixels: [UInt8], width: Int) -> (Double, Double, Double) {
+        let offset = (y * width + x) * 4
+        return (Double(pixels[offset]) / 255, Double(pixels[offset + 1]) / 255, Double(pixels[offset + 2]) / 255)
+    }
+
+    /// Premultiplied RGBA bytes, top row first.
+    private static func rgbaPixels(of image: CGImage) -> [UInt8]? {
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        guard let context = CGContext(data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
+                                      bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return pixels
+    }
+
+    private static func image(from pixels: inout [UInt8], width: Int, height: Int) -> CGImage? {
+        pixels.withUnsafeMutableBytes { buffer in
+            CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        }
     }
 
     /// The bounding box of the visible pixels, in the image's top-left pixel coordinates.

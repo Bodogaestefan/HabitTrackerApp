@@ -55,7 +55,7 @@ struct AddHabitView: View {
                                     Text(weekdaySymbols[i].prefix(1))
                                         .font(.footnote.bold())
                                         .frame(width: 32, height: 32)
-                                        .background(selectedWeekdays.contains(weekday) ? Theme.mint : Color.gray.opacity(0.15))
+                                        .background(selectedWeekdays.contains(weekday) ? Theme.accent : Color.gray.opacity(0.15))
                                         .foregroundStyle(selectedWeekdays.contains(weekday) ? .white : .primary)
                                         .clipShape(Circle())
                                 }

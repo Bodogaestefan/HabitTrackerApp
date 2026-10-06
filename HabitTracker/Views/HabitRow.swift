@@ -22,7 +22,12 @@ struct HabitRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(habit.name)
                     .font(.system(.body, design: .rounded, weight: .semibold))
-                if let description = habit.habitDescription, !description.isEmpty {
+                if habit.habitType == .counter {
+                    Text(habit.progressLabel(on: .now))
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                } else if let description = habit.habitDescription, !description.isEmpty {
                     Text(description)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -36,7 +41,7 @@ struct HabitRow: View {
                 Button(action: toggleToday) {
                     Image(systemName: isScheduledToday ? (isLoggedToday ? "checkmark.circle.fill" : "circle") : "moon.zzz.fill")
                         .font(.title)
-                        .foregroundStyle(isScheduledToday ? (isLoggedToday ? Theme.mint : .gray.opacity(0.3)) : .gray.opacity(0.25))
+                        .foregroundStyle(isScheduledToday ? (isLoggedToday ? Theme.accent : .gray.opacity(0.3)) : .gray.opacity(0.25))
                         .scaleEffect(justLogged ? 1.25 : 1.0)
                 }
                 .buttonStyle(.plain)
@@ -85,13 +90,13 @@ private struct StreakBadge: View {
         VStack(spacing: 0) {
             Image(systemName: "flame.fill")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(streak > 0 ? Color.orange : Color.secondary.opacity(0.4))
+                .foregroundStyle(streak > 0 ? Theme.streak : Color.secondary.opacity(0.4))
             Text("\(streak)")
                 .font(.system(.callout, design: .rounded, weight: .bold))
                 .contentTransition(.numericText())
         }
         .frame(width: 44, height: 44)
-        .background((streak > 0 ? Color.orange : Color.secondary).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background((streak > 0 ? Theme.streak : Color.secondary).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(streak) day streak")
     }

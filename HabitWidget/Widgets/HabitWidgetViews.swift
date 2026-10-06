@@ -59,11 +59,7 @@ struct HabitWidgetView: View {
     var body: some View {
         content
             .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [Theme.mint.opacity(0.16), Color(uiColor: .systemBackground)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                Color(uiColor: .systemBackground)
             }
     }
 
@@ -197,7 +193,7 @@ private struct HeaderLabel: View {
     var body: some View {
         Text(date, format: .dateTime.weekday(.wide))
             .font(.system(.caption, design: .rounded, weight: .bold))
-            .foregroundStyle(Theme.mintDeep)
+            .foregroundStyle(Theme.accentText)
             .textCase(.uppercase)
     }
 }
@@ -213,7 +209,7 @@ private struct SummaryRing: View {
             if !entry.dueToday.isEmpty, entry.progress >= 1 {
                 Image(systemName: "checkmark")
                     .font(.system(size: size * 0.32, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.mintDeep)
+                    .foregroundStyle(Theme.accentText)
             } else {
                 VStack(spacing: -2) {
                     Text("\(entry.doneCount)")
@@ -235,11 +231,11 @@ private struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Theme.mint.opacity(0.18), lineWidth: lineWidth)
+                .stroke(Theme.accent.opacity(0.18), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: max(progress, 0.001))
                 .stroke(
-                    LinearGradient(colors: [Theme.mint, Theme.mintDeep], startPoint: .top, endPoint: .bottom),
+                    LinearGradient(colors: [Theme.accent, Theme.accentText], startPoint: .top, endPoint: .bottom),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
@@ -319,7 +315,7 @@ private struct HabitRowView: View {
                             Image(systemName: "flame.fill")
                             Text("\(habit.streak)")
                         }
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.streak)
                     }
                 }
                 .font(.system(.caption2, design: .rounded, weight: .medium))
@@ -347,14 +343,14 @@ private struct StatusIcon: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
             } else if habit.isDone {
-                Circle().fill(Theme.mint)
+                Circle().fill(Theme.accent)
                 Image(systemName: "checkmark")
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(.white)
             } else if habit.isCounter {
                 ProgressRing(progress: habit.progress, lineWidth: 3)
             } else {
-                Circle().stroke(Theme.mint.opacity(0.5), lineWidth: 2)
+                Circle().stroke(Theme.accent.opacity(0.5), lineWidth: 2)
             }
         }
         .frame(width: 20, height: 20)
@@ -374,7 +370,7 @@ private struct WeekdayLetters: View {
                 let day = calendar.date(byAdding: .day, value: -daysAgo, to: endingOn)!
                 Text(symbols[calendar.component(.weekday, from: day) - 1])
                     .font(.system(size: 8, weight: daysAgo == 0 ? .bold : .medium, design: .rounded))
-                    .foregroundStyle(daysAgo == 0 ? Theme.mintDeep : .secondary)
+                    .foregroundStyle(daysAgo == 0 ? Theme.accentText : .secondary)
                     .frame(width: 9)
             }
         }
@@ -390,7 +386,7 @@ private struct WeekStrip: View {
             ForEach(Array(days.enumerated()), id: \.offset) { _, day in
                 Circle()
                     .fill(fill(for: day))
-                    .overlay(Circle().stroke(Theme.mint, lineWidth: day == .pending ? 1.5 : 0))
+                    .overlay(Circle().stroke(Theme.accent, lineWidth: day == .pending ? 1.5 : 0))
                     .frame(width: 9, height: 9)
             }
         }
@@ -398,8 +394,8 @@ private struct WeekStrip: View {
 
     private func fill(for day: DayStatus) -> Color {
         switch day {
-        case .done: return Theme.mint
-        case .missed: return Theme.coral.opacity(0.55)
+        case .done: return Theme.accent
+        case .missed: return Theme.negative.opacity(0.55)
         case .pending: return .clear
         case .off: return Color.secondary.opacity(0.18)
         }

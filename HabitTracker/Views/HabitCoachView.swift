@@ -79,7 +79,7 @@ struct HabitCoachView: View {
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
-                    .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 Text("What do you want to achieve?")
                     .font(.system(.title2, design: .rounded, weight: .bold))
                 Text("Tell me a goal and I'll suggest small habits that get you there. Everything stays on your iPhone.")
@@ -90,7 +90,7 @@ struct HabitCoachView: View {
             if let reason = coach.unavailableReason {
                 Label(reason, systemImage: "exclamationmark.triangle.fill")
                     .font(.system(.footnote, design: .rounded))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.caution)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(HabitCoach.starterPrompts, id: \.self) { prompt in
@@ -136,7 +136,7 @@ struct HabitCoachView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 42, height: 42)
-                    .background(Theme.accentGradient, in: Circle())
+                    .background(Theme.accent, in: Circle())
                     .opacity(canSend ? 1 : 0.4)
             }
             .disabled(!canSend)
@@ -186,7 +186,7 @@ private struct MessageView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(Theme.accentGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         case .coach:
             VStack(alignment: .leading, spacing: 10) {
@@ -224,9 +224,9 @@ private struct IdeaCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: idea.symbol)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.mint)
+                .foregroundStyle(Theme.accent)
                 .frame(width: 40, height: 40)
-                .background(Theme.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(idea.name)
@@ -239,7 +239,7 @@ private struct IdeaCard: View {
                 }
                 Text(idea.summary)
                     .font(.system(.caption, design: .rounded, weight: .medium))
-                    .foregroundStyle(Theme.mintDeep)
+                    .foregroundStyle(Theme.accentText)
             }
 
             Spacer(minLength: 0)
@@ -248,10 +248,10 @@ private struct IdeaCard: View {
                 Label(isAdded ? "Added" : "Add", systemImage: isAdded ? "checkmark" : "plus")
                     .font(.system(.footnote, design: .rounded, weight: .semibold))
                     .labelStyle(.titleAndIcon)
-                    .foregroundStyle(isAdded ? Theme.mintDeep : .white)
+                    .foregroundStyle(isAdded ? Theme.accentText : .white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(isAdded ? AnyShapeStyle(Theme.mint.opacity(0.15)) : AnyShapeStyle(Theme.mint), in: Capsule())
+                    .background(isAdded ? AnyShapeStyle(Theme.accent.opacity(0.15)) : AnyShapeStyle(Theme.accent), in: Capsule())
             }
             .buttonStyle(.plain)
             .disabled(isAdded || !isFinal)

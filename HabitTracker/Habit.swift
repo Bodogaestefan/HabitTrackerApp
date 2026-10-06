@@ -55,6 +55,12 @@ final class Habit {
         return logs.filter { Calendar.current.isDate($0.completedOn, inSameDayAs: day) }.count
     }
 
+    /// Progress for counter habits, like "3 of 8 glasses".
+    func progressLabel(on date: Date) -> String {
+        let unit = countUnit.map { $0.isEmpty ? "" : " \($0)" } ?? ""
+        return "\(logsCount(on: date)) of \(targetCount)\(unit)"
+    }
+
     func isCompleted(on date: Date) -> Bool {
         logsCount(on: date) >= targetCount
     }

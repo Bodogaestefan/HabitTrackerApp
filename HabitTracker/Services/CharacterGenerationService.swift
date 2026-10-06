@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import FoundationModels
+import UIKit
 
 /// Fields are generated in order, so the subject is pinned down first and everything after it builds on it.
 @Generable(description: "A companion character for a habit-tracking app, designed from the user's description")
@@ -43,7 +44,9 @@ final class CharacterGenerationService: ObservableObject {
 
     private init() {}
 
-    func generateCharacter(from prompt: String) async -> CustomCharacterData {
+    /// Designs a companion from a description, a photo or sketch, or both. A reference image is only read
+    /// on iOS 27, where the models can see images; otherwise the description is used.
+    func generateCharacter(from prompt: String, reference: CompanionReference? = nil) async -> CustomCharacterData {
         isGenerating = true
         fallbackNote = nil
         defer { isGenerating = false }
@@ -52,54 +55,15 @@ final class CharacterGenerationService: ObservableObject {
         let effectivePrompt = trimmedPrompt.isEmpty ? "A magical companion creature" : trimmedPrompt
 
         do {
-            let session = LanguageModelSession {
-                """
-                You design the companion character for a habit-tracking app.
-
-                ## The companion
-                It lives on the user's home screen and is drawn three times with the same body and different \
-                faces: very happy (habits done), normal, and sad (habits skipped). So the design must:
-                - have a clear face on any subject, even a plant or an object: big eyes, eyebrows and a mouth;
-                - be easy to redraw identically: a simple, bold silhouette, 2 or 3 main colors and distinctive \
-                markings or accessories;
-                - carry no built-in expression, so each mood can be drawn on top of it. Personality goes in the \
-                name and motto, never in the appearance.
-
-                ## Accuracy rules, most important first
-                1. The character IS what the user describes: an animal, plant, object, food, creature, anything. \
-                A plant stays a plant and an object stays an object, brought to life with a face.
-                2. Read compound names as the thing they name: a snake plant is a potted plant, not a snake; \
-                dragon fruit is a fruit, not a dragon; a catfish is a fish, not a cat.
-                3. Keep every visual detail the user mentions (colors, markings, accessories) in the appearance. \
-                Invent only what is missing, and never replace the subject with something else.
-                4. If the user names the character, use that name exactly as written, including accents.
-                5. If a detail isn't family friendly, keep its spirit in a harmless, playful form instead of \
-                dropping it; for example, smoking becomes little puffs of white steam.
-
-                ## Style
-                Cute, warm and encouraging. Never a real person, a celebrity, or an existing character from \
-                games, films or brands.
-
-                ## Examples
-                Description: "a snake plant that smokes"
-                subject: snake plant
-                appearance: tall snake plant with stiff green-and-yellow striped leaves in a round white pot, \
-                little puffs of white steam above its leaves, big round eyes, thin dark eyebrows and a small mouth
-                speciesTitle: Steamy Snake Plant
-                name: Puff
-                motto: One small step today, one big bloom tomorrow.
-
-                Description: "a grumpy cactus who loves jazz, called Spike"
-                subject: cactus
-                appearance: short round green cactus with white spines in a terracotta pot, a pink flower on \
-                top and a tiny black beret, big round eyes, thick dark eyebrows and a small mouth
-                speciesTitle: Jazz Cactus
-                name: Spike
-                motto: Keep your rhythm, you've got this.
-                """
+            let profile: AICharacterProfile
+            if let reference, IntelligenceModel.isAvailable(for: .vision) {
+                profile = try await design(from: reference, prompt: trimmedPrompt)
+            } else {
+                profile = try await IntelligenceModel.run(instructions: Self.designInstructions) { session in
+                    try await session.respond(to: "Design a companion from this description: \"\(effectivePrompt)\"",
+                                              generating: AICharacterProfile.self).content
+                }
             }
-            let query = "Design a companion from this description: \"\(effectivePrompt)\""
-            let profile = try await session.respond(to: query, generating: AICharacterProfile.self).content
             let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
             return CustomCharacterData(
                 name: name,
@@ -122,6 +86,72 @@ final class CharacterGenerationService: ObservableObject {
 
         return Self.offlineCharacter(from: effectivePrompt)
     }
+
+    private func design(from reference: CompanionReference, prompt: String) async throws -> AICharacterProfile {
+        guard #available(iOS 27.0, *), let image = reference.image.cgImage else { throw IntelligenceModel.Failure.unavailable }
+        return try await IntelligenceModel.run(instructions: Self.designInstructions, need: .vision) { session in
+            try await session.respond(generating: AICharacterProfile.self) {
+                "Design a companion based on this \(reference.kind)."
+                Attachment(image)
+                if prompt.isEmpty {
+                    "Base it on the image alone."
+                } else {
+                    "The user adds: \"\(prompt)\""
+                }
+            }.content
+        }
+    }
+
+    private static let designInstructions = """
+        You design the companion character for a habit-tracking app.
+
+        ## The companion
+        It lives on the user's home screen and is drawn three times with the same body and different \
+        faces: very happy (habits done), normal, and sad (habits skipped). So the design must:
+        - have a clear face on any subject, even a plant or an object: big eyes, eyebrows and a mouth;
+        - be easy to redraw identically: a simple, bold silhouette, 2 or 3 main colors and distinctive \
+        markings or accessories;
+        - carry no built-in expression, so each mood can be drawn on top of it. Personality goes in the \
+        name and motto, never in the appearance.
+
+        ## Accuracy rules, most important first
+        1. The character IS what the user describes: an animal, plant, object, food, creature, anything. \
+        A plant stays a plant and an object stays an object, brought to life with a face.
+        2. Read compound names as the thing they name: a snake plant is a potted plant, not a snake; \
+        dragon fruit is a fruit, not a dragon; a catfish is a fish, not a cat.
+        3. Keep every visual detail the user mentions (colors, markings, accessories) in the appearance. \
+        Invent only what is missing, and never replace the subject with something else.
+        4. If the user names the character, use that name exactly as written, including accents.
+        5. If a detail isn't family friendly, keep its spirit in a harmless, playful form instead of \
+        dropping it; for example, smoking becomes little puffs of white steam.
+
+        ## Starting from a photo or sketch
+        When a photo or sketch is attached, the character is based on it: keep its subject, main colors and \
+        distinctive features, turned into a cute cartoon companion. A sketch shows the user's own idea, so \
+        follow its shapes closely. If the photo shows a person, design a friendly creature inspired by them \
+        (their colors, clothes, hobbies), never a portrait of the person.
+
+        ## Style
+        Cute, warm and encouraging. Never a real person, a celebrity, or an existing character from \
+        games, films or brands.
+
+        ## Examples
+        Description: "a snake plant that smokes"
+        subject: snake plant
+        appearance: tall snake plant with stiff green-and-yellow striped leaves in a round white pot, \
+        little puffs of white steam above its leaves, big round eyes, thin dark eyebrows and a small mouth
+        speciesTitle: Steamy Snake Plant
+        name: Puff
+        motto: One small step today, one big bloom tomorrow.
+
+        Description: "a grumpy cactus who loves jazz, called Spike"
+        subject: cactus
+        appearance: short round green cactus with white spines in a terracotta pot, a pink flower on \
+        top and a tiny black beret, big round eyes, thick dark eyebrows and a small mouth
+        speciesTitle: Jazz Cactus
+        name: Spike
+        motto: Keep your rhythm, you've got this.
+        """
 
     /// Used when the on-device language model isn't available. It keeps the user's own words as the
     /// subject and look rather than guessing from keywords, which mistook things like "dragon fruit" for a dragon.

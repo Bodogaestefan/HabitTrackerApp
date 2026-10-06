@@ -12,6 +12,8 @@ enum CompanionStore {
     static let appearanceKey = "customCompanionAppearance"
     static let timestampKey = "customCompanionAvatarTimestamp"
     static let cutoutKey = "customCompanionAvatarIsCutout"
+    /// Set while the companion is Sprout, the one every user starts with.
+    static let isDefaultKey = "customCompanionIsDefault"
 
     private static var cache: [String: UIImage?] = [:]
     private static var cacheTimestamp: Double = -1
@@ -30,6 +32,11 @@ enum CompanionStore {
         "custom_companion_\(mood.rawValue).png"
     }
 
+    /// The same pose with the eyes closed, for companions that can blink.
+    static func blinkFileName(for mood: CompanionMood) -> String {
+        "custom_companion_\(mood.rawValue)_blink.png"
+    }
+
     static func fileURL(named name: String) -> URL? {
         FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: SharedModelContainer.appGroupID)?
@@ -41,25 +48,36 @@ enum CompanionStore {
         defaults?.bool(forKey: cutoutKey) ?? false
     }
 
+    /// Whether the companion is Sprout rather than one the user designed.
+    static var isDefault: Bool {
+        defaults?.bool(forKey: isDefaultKey) ?? false
+    }
+
     /// The artwork for a mood, falling back to the normal pose if that mood is missing.
     static func image(for mood: CompanionMood) -> UIImage? {
+        for name in [fileName(for: mood), fileName(for: .content)] {
+            if let image = cachedImage(named: name) { return image }
+        }
+        return nil
+    }
+
+    /// The eyes-closed version of a mood's pose, or nil if the companion doesn't blink in that mood.
+    static func blinkImage(for mood: CompanionMood) -> UIImage? {
+        cachedImage(named: blinkFileName(for: mood))
+    }
+
+    private static func cachedImage(named name: String) -> UIImage? {
         let timestamp = defaults?.double(forKey: timestampKey) ?? 0
         if timestamp != cacheTimestamp {
             cache.removeAll()
             cacheTimestamp = timestamp
         }
-        for name in [fileName(for: mood), fileName(for: .content)] {
-            if let cached = cache[name] {
-                if let cached { return cached }
-                continue
-            }
-            let image = fileURL(named: name)
-                .flatMap { try? Data(contentsOf: $0) }
-                .flatMap { UIImage(data: $0) }
-            cache[name] = image
-            if let image { return image }
-        }
-        return nil
+        if let cached = cache[name] { return cached }
+        let image = fileURL(named: name)
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { UIImage(data: $0) }
+        cache[name] = image
+        return image
     }
 
     /// A downscaled copy of the mood artwork for widgets. WidgetKit refuses to render images much

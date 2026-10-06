@@ -107,9 +107,12 @@ final class HabitCoach: ObservableObject {
     ]
 
     private var session: LanguageModelSession?
+    /// Whether the current conversation runs on the larger Private Cloud Compute model.
+    private var sessionIsCloud = false
 
     /// Why the coach can't run on this device, or nil if it can.
     var unavailableReason: String? {
+        if IntelligenceModel.isAvailable() { return nil }
         switch SystemLanguageModel.default.availability {
         case .available:
             return nil
@@ -143,11 +146,21 @@ final class HabitCoach: ObservableObject {
         } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
             // The conversation outgrew the model's memory: start fresh and answer this message on its own.
             session = nil
-            do {
-                try await stream(prompt)
-            } catch {
-                showError(error)
-            }
+            await retry(prompt)
+        } catch where sessionIsCloud && IntelligenceModel.shouldFallBack(after: error) {
+            // The cloud model is unreachable or out of quota: carry on with the on-device model.
+            print("Habit Coach falling back to the on-device model: \(error)")
+            session = IntelligenceModel.makeLocalSession(instructions: Self.instructions)
+            sessionIsCloud = false
+            await retry(prompt)
+        } catch {
+            showError(error)
+        }
+    }
+
+    private func retry(_ prompt: String) async {
+        do {
+            try await stream(prompt)
         } catch {
             showError(error)
         }
@@ -159,7 +172,16 @@ final class HabitCoach: ObservableObject {
     }
 
     private func stream(_ prompt: String) async throws {
-        let session = session ?? Self.makeSession()
+        let session: LanguageModelSession
+        if let existing = self.session {
+            session = existing
+        } else {
+            guard let fresh = IntelligenceModel.makeSession(instructions: Self.instructions) else {
+                throw IntelligenceModel.Failure.unavailable
+            }
+            session = fresh
+            sessionIsCloud = IntelligenceModel.usesCloud
+        }
         self.session = session
         let index = messages.count - 1
 
@@ -194,9 +216,7 @@ final class HabitCoach: ObservableObject {
         messages[last].ideas = []
     }
 
-    private static func makeSession() -> LanguageModelSession {
-        LanguageModelSession {
-            """
+    private static let instructions = """
             You are a warm, practical habit coach inside a habit-tracking app. The user tells you what they \
             want to achieve; you turn it into a few small, concrete habits they can start tomorrow.
 
@@ -214,8 +234,6 @@ final class HabitCoach: ObservableObject {
             and suggest a professional when it matters.
             - Be encouraging and brief.
             """
-        }
-    }
 
     private static func prompt(for text: String, existingHabits: [String]) -> String {
         let tracked = existingHabits.isEmpty ? "none yet" : existingHabits.joined(separator: "; ")

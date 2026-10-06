@@ -82,12 +82,12 @@ struct HabitCalendarView: View {
             Text(dayFormatter.string(from: day))
                 .font(.callout)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background(isCompleted ? Color.green : Color.clear)
+                .background(isCompleted ? Theme.accent : Color.clear)
                 .foregroundStyle(isCompleted ? .white : (isFuture ? .secondary.opacity(0.3) : (isScheduledDay ? .primary : .secondary.opacity(0.35))))
                 .clipShape(Circle())
 
             Circle()
-                .fill(isScheduledDay && !isCompleted ? Theme.mint.opacity(0.5) : .clear)
+                .fill(isScheduledDay && !isCompleted ? Theme.accent.opacity(0.5) : .clear)
                 .frame(width: 4, height: 4)
         }
         .onTapGesture {

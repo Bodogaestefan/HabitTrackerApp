@@ -23,8 +23,8 @@ struct HabitStatsView: View {
                 SummaryCard(stats: stats)
 
                 HStack(spacing: 12) {
-                    StreakCard(title: "Current streak", value: habit.currentStreak, icon: "flame.fill", color: .orange)
-                    StreakCard(title: "Best streak", value: habit.longestStreak, icon: "trophy.fill", color: Theme.amber)
+                    StreakCard(title: "Current streak", value: habit.currentStreak, icon: "flame.fill", color: Theme.streak)
+                    StreakCard(title: "Best streak", value: habit.longestStreak, icon: "trophy.fill", color: Theme.caution)
                 }
 
                 VStack(spacing: 16) {
@@ -77,7 +77,7 @@ struct HabitStatsView: View {
         if let change = stats.change, change != 0 {
             insights.append(Insight(
                 icon: change > 0 ? "arrow.up.right" : "arrow.down.right",
-                color: change > 0 ? Theme.mint : Theme.coral,
+                color: change > 0 ? Theme.accent : Theme.negative,
                 text: "\(change > 0 ? "Up" : "Down") \(abs(change)) points from the \(stats.period.previousLabel)."
             ))
         }
@@ -93,14 +93,14 @@ struct HabitStatsView: View {
             let unit = stats.unit.map { " \($0)" } ?? ""
             insights.append(Insight(
                 icon: "gauge.with.dots.needle.67percent",
-                color: Theme.amber,
+                color: Theme.caution,
                 text: "On average \(average.formatted(.number.precision(.fractionLength(0...1))))\(unit) a day, of your \(stats.target)\(unit) goal."
             ))
         }
         if habit.currentStreak > 0, habit.currentStreak >= habit.longestStreak {
-            insights.append(Insight(icon: "trophy.fill", color: .orange, text: "You're on your best streak ever. Keep it going!"))
+            insights.append(Insight(icon: "trophy.fill", color: Theme.streak, text: "You're on your best streak ever. Keep it going!"))
         } else if habit.longestStreak > habit.currentStreak, habit.longestStreak - habit.currentStreak <= 3 {
-            insights.append(Insight(icon: "flame.fill", color: .orange, text: "\(habit.longestStreak - habit.currentStreak + 1) more days beats your best streak."))
+            insights.append(Insight(icon: "flame.fill", color: Theme.streak, text: "\(habit.longestStreak - habit.currentStreak + 1) more days beats your best streak."))
         }
         if insights.isEmpty {
             insights.append(Insight(icon: "sparkles", color: Theme.accent, text: "Keep logging and your patterns will show up here."))
@@ -114,7 +114,7 @@ private func percent(_ rate: Double) -> String {
 }
 
 private func color(for rate: Double) -> Color {
-    rate >= 0.8 ? Theme.mint : (rate >= 0.5 ? Theme.amber : Theme.coral)
+    rate >= 0.8 ? Theme.accent : (rate >= 0.5 ? Theme.caution : Theme.negative)
 }
 
 // MARK: - Cards
@@ -149,7 +149,7 @@ private struct SummaryCard: View {
     var body: some View {
         HStack(spacing: 18) {
             ZStack {
-                Circle().stroke(Theme.mint.opacity(0.15), lineWidth: 10)
+                Circle().stroke(Theme.accent.opacity(0.15), lineWidth: 10)
                 Circle()
                     .trim(from: 0, to: stats.rate ?? 0)
                     .stroke(color(for: stats.rate ?? 0), style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -170,10 +170,10 @@ private struct SummaryCard: View {
                     Label(change == 0 ? "Same as the \(stats.period.previousLabel)" : "\(change > 0 ? "+" : "")\(change) pts vs \(stats.period.previousLabel)",
                           systemImage: change > 0 ? "arrow.up.right" : (change < 0 ? "arrow.down.right" : "equal"))
                         .font(.system(.caption, design: .rounded, weight: .semibold))
-                        .foregroundStyle(change > 0 ? Theme.mintDeep : (change < 0 ? Theme.coral : .secondary))
+                        .foregroundStyle(change > 0 ? Theme.accentText : (change < 0 ? Theme.negative : .secondary))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background((change > 0 ? Theme.mint : (change < 0 ? Theme.coral : .secondary)).opacity(0.14), in: Capsule())
+                        .background((change > 0 ? Theme.accent : (change < 0 ? Theme.negative : .secondary)).opacity(0.14), in: Capsule())
                 }
             }
             Spacer(minLength: 0)
@@ -306,7 +306,7 @@ private struct WeekdayCard: View {
                         x: .value("Day", day.symbol),
                         y: .value("Completed", (day.rate ?? 0) * 100)
                     )
-                    .foregroundStyle(day.rate != nil && day.rate == stats.bestWeekday?.rate ? AnyShapeStyle(Theme.mint.gradient) : AnyShapeStyle(Theme.mint.opacity(0.35)))
+                    .foregroundStyle(day.rate != nil && day.rate == stats.bestWeekday?.rate ? AnyShapeStyle(Theme.accent.gradient) : AnyShapeStyle(Theme.accent.opacity(0.35)))
                     .cornerRadius(5)
                     .annotation(position: .top) {
                         Text(day.rate.map(percent) ?? "–")
@@ -333,8 +333,8 @@ private struct HeatmapCard: View {
             heatmap
 
             HStack(spacing: 14) {
-                LegendDot(color: Theme.mint, label: "Done")
-                LegendDot(color: Theme.coral.opacity(0.45), label: "Missed")
+                LegendDot(color: Theme.accent, label: "Done")
+                LegendDot(color: Theme.negative.opacity(0.45), label: "Missed")
                 LegendDot(color: Color.secondary.opacity(0.15), label: "Rest day")
             }
             .font(.system(.caption2, design: .rounded))
@@ -365,7 +365,7 @@ private struct HeatmapCard: View {
                                 .overlay {
                                     if columns[column][row] == .pending {
                                         RoundedRectangle(cornerRadius: side * 0.25, style: .continuous)
-                                            .stroke(Theme.mint, lineWidth: 1.5)
+                                            .stroke(Theme.accent, lineWidth: 1.5)
                                     }
                                 }
                                 .frame(width: side, height: side)
@@ -385,8 +385,8 @@ private struct HeatmapCard: View {
 
     private func fill(for status: HabitStatistics.DayStatus?) -> Color {
         switch status {
-        case .done: return Theme.mint
-        case .missed: return Theme.coral.opacity(0.45)
+        case .done: return Theme.accent
+        case .missed: return Theme.negative.opacity(0.45)
         case .rest: return Color.secondary.opacity(0.15)
         case .inactive: return Color.secondary.opacity(0.06)
         case .pending, nil: return .clear

@@ -19,6 +19,8 @@ struct CompanionArtwork {
     var missingMoods: Set<CompanionMood> = []
     /// Moods the on-device check couldn't confirm after every redraw; they show the closest attempt.
     var unconfirmedMoods: Set<CompanionMood> = []
+    /// Set when the image style chosen in Settings wasn't available and another was used.
+    var styleNote: String?
 
     /// The pose for a mood, falling back to the normal pose if that mood couldn't be drawn.
     func pose(for mood: CompanionMood) -> UIImage? {
@@ -26,7 +28,8 @@ struct CompanionArtwork {
     }
 }
 
-/// Saves and loads the companion in the app group, where the widget reads it through `CompanionStore`.
+/// Saves and loads the current companion in the app group, where the home screen and widget read it through
+/// `CompanionStore`. The full collection lives in `CompanionCollection`, which writes the chosen one here.
 final class CustomCharacterManager {
     static let shared = CustomCharacterManager()
 
@@ -63,31 +66,23 @@ final class CustomCharacterManager {
         return poses.isEmpty ? nil : CompanionArtwork(poses: poses, isCutout: CompanionStore.isCutout)
     }
 
-    func saveArtwork(_ artwork: CompanionArtwork) {
+    /// Saves the mood poses. `blinks` are eyes-closed versions for companions that can blink;
+    /// `isDefault` marks the artwork as Sprout's.
+    func saveArtwork(_ artwork: CompanionArtwork, blinks: [CompanionMood: UIImage] = [:], isDefault: Bool = false) {
         for mood in CompanionMood.allCases {
-            guard let data = artwork.pose(for: mood)?.pngData(),
-                  let url = CompanionStore.fileURL(named: CompanionStore.fileName(for: mood)) else { continue }
-            try? data.write(to: url, options: .atomic)
-        }
-        defaults?.set(artwork.isCutout, forKey: CompanionStore.cutoutKey)
-        defaults?.set(Date().timeIntervalSince1970, forKey: CompanionStore.timestampKey)
-    }
-
-    func deleteArtwork() {
-        for mood in CompanionMood.allCases {
-            if let url = CompanionStore.fileURL(named: CompanionStore.fileName(for: mood)) {
-                try? FileManager.default.removeItem(at: url)
+            if let data = artwork.pose(for: mood)?.pngData(),
+               let url = CompanionStore.fileURL(named: CompanionStore.fileName(for: mood)) {
+                try? data.write(to: url, options: .atomic)
+            }
+            guard let blinkURL = CompanionStore.fileURL(named: CompanionStore.blinkFileName(for: mood)) else { continue }
+            if let data = blinks[mood]?.pngData() {
+                try? data.write(to: blinkURL, options: .atomic)
+            } else {
+                try? FileManager.default.removeItem(at: blinkURL)
             }
         }
-        defaults?.removeObject(forKey: CompanionStore.cutoutKey)
+        defaults?.set(isDefault, forKey: CompanionStore.isDefaultKey)
+        defaults?.set(artwork.isCutout, forKey: CompanionStore.cutoutKey)
         defaults?.set(Date().timeIntervalSince1970, forKey: CompanionStore.timestampKey)
-    }
-
-    /// Removes the companion and its artwork entirely.
-    func deleteCharacter() {
-        for key in [CompanionStore.nameKey, CompanionStore.speciesKey, CompanionStore.subjectKey, CompanionStore.mottoKey, CompanionStore.appearanceKey] {
-            defaults?.removeObject(forKey: key)
-        }
-        deleteArtwork()
     }
 }
